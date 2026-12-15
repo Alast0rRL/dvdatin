@@ -14,7 +14,7 @@
     {% endif %}
     {% if stream_error.kind == 'match_stop' or (stream_error.message or '').startswith('Поиск остановлен') %}
     <div class="stream-error__hint">
-        Скроллинг выключен{% if stream_error.session %} у {{ stream_error.session }}{% endif %}. «Продолжить» откроет её анкету и снова включит скроллинг.
+        Скроллинг выключен{% if stream_error.session %} у {{ account_label(stream_error.session) }}{% endif %}. «Продолжить» откроет её анкету и снова включит скроллинг.
     </div>
     <form method="post" action="{{ url_for('chat.resume_search') }}" class="stream-error__actions">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

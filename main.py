@@ -153,6 +153,22 @@ async def main() -> None:
             except Exception as e:
                 logger.error(f"Не удалось разметить RAW по аккаунтам: {e}")
 
+    # Сохраняем отображаемые имена аккаунтов для web UI.
+    for client, sess in zip(clients, client_sessions):
+        try:
+            me = await client.get_me()
+            label = ""
+            if me:
+                label = (getattr(me, "first_name", None) or "").strip()
+                if not label and getattr(me, "username", None):
+                    label = "@" + me.username
+            if label:
+                await db.set_state(f"account_name:{sess}", label)
+            if me and getattr(me, "username", None):
+                await db.set_state(f"account_username:{sess}", me.username)
+        except Exception as e:
+            logger.warning(f"Не удалось сохранить имя аккаунта {sess!r}: {e}")
+
     if config.dvinchik.chat_id == 0:
         logger.info(
             "dvinchik.chat_id не установлен. "

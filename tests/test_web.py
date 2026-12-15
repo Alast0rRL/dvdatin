@@ -2933,3 +2933,34 @@ class TestRedesign:
         css = client.get("/static/css/app.css").get_data(as_text=True)
         block = re.search(r"\n\.rate__photo \{([^}]*)\}", css).group(1)
         assert "object-fit: contain" in block and "cover" not in block
+
+
+class TestAccountNicknames:
+    """Ники аккаунтов из Telegram (app_state account_name:<session>) вместо dvai/dvai_2."""
+
+    def _set_name(self, client, session: str, name: str) -> None:
+        db = client.application.config["SYNC_DB"]
+        db._execute(
+            "INSERT INTO app_state (key, value, updated_at) VALUES (?, ?, ?)",
+            (f"account_name:{session}", name, "2026-12-16T00:00:00+00:00"),
+        )
+
+    def test_get_account_names(self, client) -> None:
+        self._set_name(client, "dvai_2", "Нико")
+        db = client.application.config["SYNC_DB"]
+        assert db.get_account_names() == {"dvai_2": "Нико"}
+
+    def test_nickname_shown_session_kept_in_form(self, client, tmp_path) -> None:
+        TestAccountSettings()._write_config(tmp_path)
+        self._set_name(client, "dvai_2", "Нико")
+        _login(client)
+        data = client.get("/").get_data(as_text=True)
+        assert '<span class="account-form__session" title="dvai_2">Нико</span>' in data
+        assert 'name="account_session" value="dvai_2"' in data
+
+    def test_account_without_name_shows_session(self, client, tmp_path) -> None:
+        TestAccountSettings()._write_config(tmp_path)
+        self._set_name(client, "dvai_2", "Нико")
+        _login(client)
+        data = client.get("/").get_data(as_text=True)
+        assert '<span class="account-form__session" title="dvai">dvai</span>' in data

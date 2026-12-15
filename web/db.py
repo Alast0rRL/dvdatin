@@ -540,6 +540,21 @@ class SyncDB:
         )
         return row["value"] if row else None
 
+    def get_account_names(self) -> dict[str, str]:
+        """Отображаемые имена аккаунтов: {session: label} из app_state."""
+        try:
+            rows = self._query(
+                "SELECT key, value FROM app_state WHERE key LIKE 'account_name:%'"
+            )
+        except Exception:
+            return {}
+        result: dict[str, str] = {}
+        for row in rows:
+            key = row.get("key") or ""
+            if key.startswith("account_name:"):
+                result[key[len("account_name:"):]] = row.get("value") or ""
+        return result
+
     def get_stream_error(self) -> dict[str, Any] | None:
         """Последний сбой автопотока (JSON из app_state) или None.
 

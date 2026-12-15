@@ -104,6 +104,28 @@ def create_app(web_config: WebConfig | None = None) -> Flask:
         from flask import session
         return dict(csrf_token=session.get("_csrf_token", ""), asset_v=asset_version())
 
+    @app.context_processor
+    def _inject_account_label():  # type: ignore[no-untyped-def]
+        from flask import current_app, g
+
+        def account_label(session: str) -> str:
+            if not session:
+                return session
+            names = getattr(g, "_account_names", None)
+            if names is None:
+                names = {}
+                db = current_app.config.get("SYNC_DB")
+                if db is not None:
+                    try:
+                        names = db.get_account_names()
+                    except Exception:
+                        names = {}
+                g._account_names = names
+            label = names.get(session) or ""
+            return label if label else session
+
+        return dict(account_label=account_label)
+
     # Register blueprints
     from web.blueprints.auth import auth_bp
     from web.blueprints.chat import chat_bp

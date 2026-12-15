@@ -24,7 +24,7 @@
     <nav class="dialogs__sort" aria-label="Аккаунт">
         <a class="dialogs__chip{% if not account %} is-active{% endif %}" href="{{ list_url(account='') }}">все аккаунты</a>
         {% for a in accounts %}
-        <a class="dialogs__chip{% if account == a %} is-active{% endif %}" href="{{ list_url(account=a) }}">{{ a }}</a>
+        <a class="dialogs__chip{% if account == a %} is-active{% endif %}" href="{{ list_url(account=a) }}">{{ account_label(a) }}</a>
         {% endfor %}
     </nav>
     {% endif %}
@@ -55,7 +55,7 @@
                 <span class="dialogs__body">
                     <span class="dialogs__name">
                         {{ g.name or g.who }}{% if g.age %}, {{ g.age }}{% endif %}
-                        <span class="dialogs__who">{{ g.who }}{% if accounts|length > 1 %} · {{ g.account_session }}{% endif %}</span>
+                        <span class="dialogs__who">{{ g.who }}{% if accounts|length > 1 %} · {{ account_label(g.account_session) }}{% endif %}</span>
                     </span>
                     <span class="dialogs__last">
                         {% if g.last_text %}
