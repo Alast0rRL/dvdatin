@@ -2964,3 +2964,67 @@ class TestAccountNicknames:
         _login(client)
         data = client.get("/").get_data(as_text=True)
         assert '<span class="account-form__session" title="dvai">dvai</span>' in data
+
+class TestStrictness:
+    """Строгость отбора: photo_taste.like_share с сайта (app/strictness.py)."""
+
+    def _token(self, client) -> str:
+        _login(client)
+        with client.session_transaction() as sess:
+            return sess.get("_csrf_token", "")
+
+    def _prep(self, tmp_path) -> Path:
+        import yaml
+        path = tmp_path / "config.yaml"
+        raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
+        raw = raw or {}
+        raw["photo_taste"] = {"mode": "decide", "like_share": 0.2}
+        path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
+        return path
+
+    def test_detect(self) -> None:
+        from app.strictness import detect_strictness
+        assert detect_strictness(0.2) == "strict"
+        assert detect_strictness(0.4) == "soft"
+        assert detect_strictness(0.33) is None
+
+    def test_soft_written_other_keys_kept(self, client, tmp_path) -> None:
+        import yaml
+        path = self._prep(tmp_path)
+        token = self._token(client)
+        resp = client.post("/settings/strictness",
+                           data={"strictness": "soft", "csrf_token": token},
+                           follow_redirects=True)
+        assert resp.status_code == 200
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert cfg["photo_taste"]["like_share"] == 0.4
+        assert cfg["photo_taste"]["mode"] == "decide"
+
+    def test_unknown_rejected(self, client, tmp_path) -> None:
+        import yaml
+        path = self._prep(tmp_path)
+        token = self._token(client)
+        client.post("/settings/strictness",
+                    data={"strictness": "ultra", "csrf_token": token})
+        cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert cfg["photo_taste"]["like_share"] == 0.2
+
+    def test_live_bridge(self) -> None:
+        from types import SimpleNamespace
+        from web import actions
+        fake = SimpleNamespace(_config=SimpleNamespace(
+            photo_taste=SimpleNamespace(like_share=0.2)))
+        actions.set_collector(fake)
+        try:
+            assert actions.set_like_share_sync(0.4) == "OK"
+            assert fake._config.photo_taste.like_share == 0.4
+        finally:
+            actions.set_collector(None)
+        assert actions.set_like_share_sync(0.4) == "DISABLED"
+
+    def test_select_on_page_marks_current(self, client, tmp_path) -> None:
+        self._prep(tmp_path)
+        _login(client)
+        data = client.get("/").get_data(as_text=True)
+        assert 'name="strictness"' in data
+        assert '<option value="strict" selected>' in data

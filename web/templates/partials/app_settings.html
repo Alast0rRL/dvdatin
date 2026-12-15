@@ -36,6 +36,17 @@
         <section class="drawer__section">
             <h3>Фильтры</h3>
             <p class="drawer__hint">Возраст и города, по которым отбираются анкеты.</p>
+            <form method="POST" action="{{ url_for('settings.update_strictness') }}" class="drawer__form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label class="drawer__label">Строгость отбора по фото
+                    <select name="strictness" class="input">
+                        {% for key, preset in (strictness_presets or {}).items() %}
+                        <option value="{{ key }}"{% if key == current_strictness %} selected{% endif %}>{{ preset[0] }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <button type="submit" class="btn">Применить строгость</button>
+            </form>
             <form method="POST" action="{{ url_for('settings.update_filters') }}" class="drawer__form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="next" value="{{ url_for('chat.index') }}">

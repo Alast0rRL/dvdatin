@@ -57,6 +57,46 @@ def update_filters() -> tuple:
     return redirect(url_for("chat.index"))
 
 
+@settings_bp.route("/settings/strictness", methods=["POST"])
+@login_required
+def update_strictness() -> tuple:
+    """Строгость отбора: photo_taste.like_share в config.yaml и на лету."""
+    from app.strictness import STRICTNESS_PRESETS
+
+    token = request.form.get("csrf_token", "")
+    if token != session.get("_csrf_token"):
+        flash("Ошибка безопасности", "error")
+        return ("CSRF token invalid", 403)
+
+    key = (request.form.get("strictness") or "").strip()
+    if key not in STRICTNESS_PRESETS:
+        flash("Неизвестная строгость", "error")
+        return redirect(url_for("chat.index"))
+
+    label, share = STRICTNESS_PRESETS[key]
+    path = _get_config_path()
+    try:
+        if path.exists():
+            with open(path, encoding="utf-8") as f:
+                raw = yaml.safe_load(f) or {}
+        else:
+            raw = {}
+        photo = raw.get("photo_taste") or {}
+        photo["like_share"] = share
+        raw["photo_taste"] = photo
+        with open(path, "w", encoding="utf-8") as f:
+            yaml.dump(raw, f, allow_unicode=True, default_flow_style=False)
+        from web.actions import set_like_share_sync
+        status = set_like_share_sync(share)
+        tail = (" — применено сразу" if status == "OK"
+                else " — применится после перезапуска бота")
+        flash(f"Строгость: {label}{tail}", "success")
+    except Exception as e:
+        flash(f"Ошибка сохранения: {e}", "error")
+
+    return redirect(url_for("chat.index"))
+
+
 @settings_bp.route("/settings/mode", methods=["POST"])
 @login_required
 def update_mode() -> tuple:

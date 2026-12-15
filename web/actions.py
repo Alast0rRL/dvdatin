@@ -270,6 +270,18 @@ def set_friends_sync(session: str) -> str:
     return "OK"
 
 
+def set_like_share_sync(share: float) -> str:
+    """photo_taste.like_share на живом коллекторе: "OK" / "DISABLED" / "ERROR"."""
+    if _collector is None:
+        return "DISABLED"
+    try:
+        _collector._config.photo_taste.like_share = float(share)
+    except Exception as e:
+        logger.error(f"LikeShare bridge: {type(e).__name__}: {e!r}")
+        return "ERROR"
+    return "OK"
+
+
 def set_controls_sync(session: str | None, scroll: bool, auto: bool) -> str:
     """«Скроллинг»/«Авто» аккаунта на живом коллекторе (+ толчок ленты).
 

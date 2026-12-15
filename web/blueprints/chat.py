@@ -33,6 +33,7 @@ from flask import (
     url_for,
 )
 
+from app.strictness import STRICTNESS_PRESETS, detect_strictness, read_like_share
 from web.blueprints.auth import login_required
 from web.blueprints.settings import _get_accounts, _load_preferences
 from web.db import SyncDB
@@ -179,6 +180,8 @@ def index() -> str:
         accounts=accounts,
         account_session=account_session,
         filter_cfg=db.get_filter_config(config_path),
+        strictness_presets=STRICTNESS_PRESETS,
+        current_strictness=detect_strictness(read_like_share(config_path)),
         preferences=_load_preferences(config_path.parent / "preferences.yaml"),
         stream_error=db.get_stream_error(),
         bot_error=db.get_bot_error(),
