@@ -161,6 +161,9 @@ def index() -> str:
     pending = [_with_buttons(c) for c in db.get_pending_captchas(limit=20)]
     recent_captchas = db.get_recent_answered_captchas()
 
+    from app.city_presets import CITY_PRESETS, detect_city_preset
+
+    filter_cfg = db.get_filter_config(config_path)
     return render_template(
         "app.html",
         items=data.get("items", []),
@@ -178,7 +181,7 @@ def index() -> str:
         ),
         accounts=accounts,
         account_session=account_session,
-        filter_cfg=db.get_filter_config(config_path),
+        filter_cfg=filter_cfg,
         preferences=_load_preferences(config_path.parent / "preferences.yaml"),
         stream_error=db.get_stream_error(),
         bot_error=db.get_bot_error(),
@@ -187,6 +190,8 @@ def index() -> str:
         ),
         view=view,
         feed_template=_feed_template(view),
+        city_presets=CITY_PRESETS,
+        current_city_preset=detect_city_preset(filter_cfg.get("city_allowed", [])),
     )
 
 
