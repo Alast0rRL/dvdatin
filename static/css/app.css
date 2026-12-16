@@ -344,22 +344,6 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
     transition: background-color .15s ease;
 }
 .account-form__name:hover { background: var(--hover); }
-.account-form__avatar {
-    display: grid;
-    place-items: center;
-    flex: 0 0 auto;
-    width: 40px;
-    height: 40px;
-    border-radius: 13px;
-    background: var(--hover);
-    color: var(--muted);
-    font-size: 14px;
-    font-weight: 800;
-}
-.acct-row.is-main .account-form__avatar {
-    background: linear-gradient(135deg, var(--accent-2), var(--accent));
-    color: var(--on-accent);
-}
 .account-form__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
 .account-form__session { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-form__phone { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

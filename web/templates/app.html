@@ -55,7 +55,6 @@
             <button type="submit" class="account-form__name"
                     {% if acc.session == account_session %}aria-current="true"{% endif %}
                     title="{% if acc.session == account_session %}Основной аккаунт: его чат в ленте{% else %}Показать чат этого аккаунта в ленте{% endif %}">
-                <span class="account-form__avatar" aria-hidden="true">{% if _al != acc.session %}{{ _al[:1]|upper }}{% else %}{{ acc.session[:1]|upper }}{{ acc.session[-1:] if acc.session[-1:].isdigit() else '' }}{% endif %}</span>
                 <span class="account-form__text">
                     <span class="account-form__session" title="{{ acc.session }}">{{ _al }}</span>
                     {# Состояние аккаунта (раньше — плашка в шапке, только для основного). #}
