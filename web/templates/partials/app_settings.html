@@ -36,6 +36,19 @@
         <section class="drawer__section">
             <h3>Фильтры</h3>
             <p class="drawer__hint">Возраст и города, по которым отбираются анкеты.</p>
+            <form method="POST" action="{{ url_for('settings.update_city_preset') }}" class="drawer__form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <div class="drawer__row">
+                    <label class="drawer__label">Город
+                        <select name="city_preset" class="input">
+                            {% for key, preset in (city_presets or {}).items() %}
+                            <option value="{{ key }}"{% if key == current_city_preset %} selected{% endif %}>{{ preset.title }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn--primary">Переключить город</button>
+            </form>
             <form method="POST" action="{{ url_for('settings.update_strictness') }}" class="drawer__form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label class="drawer__label">Строгость отбора по фото

@@ -406,3 +406,16 @@ class TestConfigCity:
         p = make_profile(age=19, normalized_city="Казань")
         result = engine.evaluate(p)
         assert result.decision == FilterDecision.REJECT
+
+    def test_nefteyugansk_city_list(self) -> None:
+        config = make_config(city_allowed=["Нефтеюганск"])
+        engine = FilterEngine(config)
+        p = make_profile(age=19, normalized_city="Нефтеюганск")
+        result = engine.evaluate(p)
+        assert result.decision == FilterDecision.PASS
+        assert FilterReason.CITY_OK in result.reasons
+
+        other = make_profile(age=19, normalized_city="Санкт-Петербург")
+        result = engine.evaluate(other)
+        assert result.decision == FilterDecision.REJECT
+        assert FilterReason.CITY_OUT_OF_RANGE in result.reasons

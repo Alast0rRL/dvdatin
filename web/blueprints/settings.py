@@ -97,6 +97,38 @@ def update_strictness() -> tuple:
     return redirect(url_for("chat.index"))
 
 
+@settings_bp.route("/settings/city", methods=["POST"])
+@login_required
+def update_city_preset() -> tuple:
+    """Переключает городской пресет (города, радиус, utc_offset_hours)."""
+    token = request.form.get("csrf_token", "")
+    if token != session.get("_csrf_token"):
+        flash("Ошибка безопасности", "error")
+        return ("CSRF token invalid", 403)
+
+    preset_key = (request.form.get("city_preset") or "").strip()
+    config_path = _get_config_path()
+    try:
+        from app.city_presets import CITY_PRESETS, apply_city_preset
+
+        if config_path.exists():
+            with open(config_path, encoding="utf-8") as f:
+                raw = yaml.safe_load(f) or {}
+        else:
+            raw = {}
+        apply_city_preset(raw, preset_key)
+        with open(config_path, "w", encoding="utf-8") as f:
+            yaml.dump(raw, f, allow_unicode=True, default_flow_style=False)
+        title = CITY_PRESETS[preset_key]["title"]
+        flash(f"Город: {title}", "success")
+    except ValueError:
+        flash(f"Неизвестный пресет города: {preset_key}", "error")
+    except Exception as e:
+        flash(f"Ошибка сохранения: {e}", "error")
+
+    return redirect(url_for("chat.index"))
+
+
 @settings_bp.route("/settings/mode", methods=["POST"])
 @login_required
 def update_mode() -> tuple:
@@ -506,7 +538,9 @@ def _update_filters_in_yaml(
 
     filters = raw.get("filters") or {}
     filters["age"] = {"min": age_min, "max": age_max}
-    filters["city"] = {"allowed": city_allowed}
+    city = filters.get("city") or {}
+    city["allowed"] = city_allowed
+    filters["city"] = city
     raw["filters"] = filters
 
     with open(path, "w", encoding="utf-8") as f:

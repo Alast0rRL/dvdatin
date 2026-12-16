@@ -298,6 +298,22 @@ class TestCityNormalization:
     def test_whitespace(self) -> None:
         assert normalize_city("  спб  ") == "Санкт-Петербург"
 
+    @pytest.mark.parametrize("raw,expected", [
+        ("Нефтеюганск", "Нефтеюганск"),
+        ("нефтеюганск", "Нефтеюганск"),
+        ("НЮганск", "Нефтеюганск"),
+        ("Юганск", "Нефтеюганск"),
+        ("Nefteyugansk", "Нефтеюганск"),
+        (" нефтеюганск. ", "Нефтеюганск"),
+    ])
+    def test_normalize_nefteyugansk(self, raw: str, expected: str) -> None:
+        assert normalize_city(raw) == expected
+
+    def test_nefteyugansk_does_not_affect_other_cities(self) -> None:
+        assert normalize_city("Пыть-Ях") == "Пыть-Ях"
+        assert normalize_city("спб") == "Санкт-Петербург"
+        assert normalize_city("санкт-петербург") == "Санкт-Петербург"
+
 
 # ==================== MEDIA-ONLY ====================
 
