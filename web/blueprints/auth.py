@@ -2,20 +2,99 @@
 
 from __future__ import annotations
 
+import http.client
+import os
+import time
 from functools import wraps
+from urllib.parse import urlsplit
 
 from flask import Blueprint, redirect, render_template, request, session, url_for, flash
 
 auth_bp = Blueprint("auth", __name__)
 
+# Вход через Redline ID (общий вход сайтов Redline, кука на *.redline.surf).
+# DVAI_REDLINE_ID_VERIFY — адрес проверки на этой же машине, например
+# http://127.0.0.1:9092/auth/api/verify. Пусто — работает только пароль.
+# DVAI_PUBLIC_ORIGIN — внешний адрес сайта (https://dvai.home.redline.surf),
+# туда Redline ID вернёт после входа.
+REDLINE_ID_RECHECK_SEC = 600
+
+
+class RedlineIdUnavailable(Exception):
+    """Redline ID не ответил — пускаем по старому паролю."""
+
+
+def _public_url() -> str:
+    origin = os.environ.get("DVAI_PUBLIC_ORIGIN", "").rstrip("/")
+    if not origin:
+        return request.url
+    return origin + request.full_path.rstrip("?")
+
+
+def redline_id_check() -> tuple[bool, str | None]:
+    """Спрашивает Redline ID про куку браузера.
+
+    Возвращает (True, user) при входе, (False, адрес входа) если не вошёл.
+    Бросает RedlineIdUnavailable, если сервис не ответил.
+    """
+    verify = os.environ.get("DVAI_REDLINE_ID_VERIFY", "")
+    parts = urlsplit(verify)
+    if parts.scheme != "http" or not parts.hostname:
+        raise RedlineIdUnavailable("not configured")
+    public = urlsplit(_public_url())
+    headers = {
+        "X-Forwarded-Proto": public.scheme or "https",
+        "X-Forwarded-Host": public.netloc,
+        "X-Forwarded-Uri": (public.path or "/") + (("?" + public.query) if public.query else ""),
+    }
+    cookie = request.headers.get("Cookie")
+    if cookie:
+        headers["Cookie"] = cookie
+    try:
+        conn = http.client.HTTPConnection(parts.hostname, parts.port or 80, timeout=3)
+        conn.request("GET", parts.path or "/", headers=headers)
+        resp = conn.getresponse()
+        resp.read()
+        status = resp.status
+        location = resp.getheader("Location")
+        user = resp.getheader("Remote-User")
+        conn.close()
+    except OSError as exc:
+        raise RedlineIdUnavailable(str(exc)) from exc
+    if 200 <= status < 300:
+        return True, user or "redline-id"
+    if status in (301, 302, 303, 307) and location:
+        return False, location
+    raise RedlineIdUnavailable(f"status {status}")
+
 
 def login_required(f):  # type: ignore[no-untyped-def]
-    """Decorator — все страницы кроме /login требуют авторизации."""
+    """Decorator — все страницы кроме /login требуют авторизации.
+
+    Если настроен Redline ID: вход по нему (и повторная проверка раз в 10 минут),
+    пароль остаётся запасным, когда Redline ID недоступен.
+    """
     @wraps(f)
     def decorated(*args, **kwargs):  # type: ignore[no-untyped-def]
-        if not session.get("authenticated"):
+        via_rid = session.get("auth_via") == "redline-id"
+        fresh = time.time() - float(session.get("rid_checked", 0)) < REDLINE_ID_RECHECK_SEC
+        if session.get("authenticated") and (not via_rid or fresh):
+            return f(*args, **kwargs)
+        try:
+            ok, data = redline_id_check()
+        except RedlineIdUnavailable:
+            if session.get("authenticated"):
+                return f(*args, **kwargs)
             return redirect(url_for("auth.login", next=request.url))
-        return f(*args, **kwargs)
+        if ok:
+            session["authenticated"] = True
+            session["auth_via"] = "redline-id"
+            session["rid_checked"] = time.time()
+            session.permanent = True
+            return f(*args, **kwargs)
+        session.pop("authenticated", None)
+        session.pop("auth_via", None)
+        return redirect(data or url_for("auth.login", next=request.url))
     return decorated
 
 
@@ -37,6 +116,7 @@ def login() -> str | tuple:
         password = request.form.get("password", "")
         if cfg.check_password(password):
             session["authenticated"] = True
+            session["auth_via"] = "password"
             session.permanent = True
             next_url = request.args.get("next", url_for("chat.index"))
             return redirect(next_url)
