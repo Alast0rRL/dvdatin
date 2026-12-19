@@ -11,8 +11,6 @@ import asyncio
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
-
 from app.config import AppConfig
 from app.preferences import (
     LowInfoPrefs,
@@ -24,7 +22,6 @@ from app.preferences import (
 from database.database import Database
 from models.decision import AIDecision
 from models.filter import FilterDecision
-from models.profile import Profile
 from services.decision_service import DecisionService
 from services.filter_engine import FilterEngine
 from services.filter_service import FilterService

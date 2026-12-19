@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from database.database import Database
-from models.profile import Profile, ProfileStatus, compute_fingerprint
+from models.profile import ProfileStatus, compute_fingerprint
 from models.raw import FilterResult, ParsedProfile
 from services.profile_service import ProfileService
 

@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
 import re
 import threading
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from werkzeug.security import generate_password_hash
 
+from database.database import Database
 from web import create_app
 from web.config import WebConfig
 from web.db import SyncDB
@@ -39,7 +38,6 @@ def web_cfg() -> WebConfig:
 @pytest.fixture
 def sync_db(tmp_path: Path):
     """Создаёт sync DB с тестовыми данными."""
-    from database.database import Database
     db_path = tmp_path / "test_web.db"
     db = Database(path=db_path)
     loop = asyncio.get_event_loop()
