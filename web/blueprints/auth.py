@@ -68,6 +68,15 @@ def redline_id_check() -> tuple[bool, str | None]:
     raise RedlineIdUnavailable(f"status {status}")
 
 
+def _safe_next() -> str:
+    """Куда вернуть после входа: только путь на этом же сайте."""
+    nxt = request.args.get("next", "")
+    parts = urlsplit(nxt)
+    if parts.path.startswith("/") and not parts.path.startswith("//") and not parts.path.startswith("/login"):
+        return parts.path + (("?" + parts.query) if parts.query else "")
+    return url_for("chat.index")
+
+
 def login_required(f):  # type: ignore[no-untyped-def]
     """Decorator — все страницы кроме /login требуют авторизации.
 
@@ -103,6 +112,22 @@ def login() -> str | tuple:
     if session.get("authenticated"):
         return redirect(url_for("chat.index"))
 
+    # С Redline ID форма пароля — только запасная: открыта по ?password=1
+    # или когда Redline ID не ответил.
+    if request.method == "GET" and request.args.get("password") != "1":
+        try:
+            ok, data = redline_id_check()
+        except RedlineIdUnavailable:
+            ok, data = None, None
+        if ok:
+            session["authenticated"] = True
+            session["auth_via"] = "redline-id"
+            session["rid_checked"] = time.time()
+            session.permanent = True
+            return redirect(_safe_next())
+        if ok is False and data:
+            return redirect(data)
+
     if request.method == "POST":
         from flask import current_app
         cfg = current_app.config["WEB_CONFIG"]
@@ -118,8 +143,7 @@ def login() -> str | tuple:
             session["authenticated"] = True
             session["auth_via"] = "password"
             session.permanent = True
-            next_url = request.args.get("next", url_for("chat.index"))
-            return redirect(next_url)
+            return redirect(_safe_next())
         else:
             flash("Неверный пароль", "error")
 

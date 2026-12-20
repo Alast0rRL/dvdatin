@@ -82,3 +82,22 @@ def test_not_configured_keeps_password_login(client, monkeypatch) -> None:  # no
     resp = client.get("/")
     assert resp.status_code == 302
     assert "/login" in resp.headers["Location"]
+
+
+def test_login_page_sends_to_redline_id(client, verify_server) -> None:  # noqa: F811
+    resp = client.get("/login?next=http://127.0.0.1:5000/chat")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].startswith("https://home.redline.surf/auth/?rd=https://dvai.home.redline.surf/login")
+
+
+def test_login_page_with_redline_cookie_goes_to_next(client, verify_server) -> None:  # noqa: F811
+    client.set_cookie("rl_id", "good", domain="localhost")
+    resp = client.get("/login?next=http://evil.example/chat")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/chat")
+    assert "evil" not in resp.headers["Location"]
+
+
+def test_password_form_still_available(client, verify_server) -> None:  # noqa: F811
+    resp = client.get("/login?password=1")
+    assert resp.status_code == 200
