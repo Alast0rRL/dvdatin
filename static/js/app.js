@@ -95,7 +95,9 @@
     if (backdrop) backdrop.addEventListener('click', closeDrawer);
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
-            if (debugDrawer && !debugDrawer.hidden) {
+            if (typeof limitOverlay !== 'undefined' && limitOverlay && !limitOverlay.hidden) {
+                hideLimitOverlay(true);
+            } else if (debugDrawer && !debugDrawer.hidden) {
                 closeDebug();
             } else {
                 closeDrawer();
@@ -363,11 +365,81 @@
         try { showBotError(JSON.parse(botErrorBox.dataset.error || '{}')); } catch (e) { /* пусто */ }
     }
 
+    /* ── Лимит ❤️ — окно на весь экран ─────────────────────────── */
+    var LIMIT_SEEN_PREFIX = 'dvai.likeLimitSeen:';
+    var limitOverlay = document.getElementById('limit-overlay');
+    var limitFirstCheck = true;
+
+    function showLimitOverlay(text, keys) {
+        if (!limitOverlay) return;
+        var textEl = document.getElementById('limit-overlay-text');
+        if (textEl) textEl.textContent = text;
+        limitOverlay.dataset.seenKeys = keys.join('|');
+        limitOverlay.hidden = false;
+        var ok = document.getElementById('limit-overlay-ok');
+        if (ok) ok.focus();
+    }
+
+    function hideLimitOverlay(markSeen) {
+        if (!limitOverlay) return;
+        if (markSeen && limitOverlay.dataset.seenKeys) {
+            var keys = limitOverlay.dataset.seenKeys.split('|');
+            for (var i = 0; i < keys.length; i++) {
+                if (!keys[i]) continue;
+                try { localStorage.setItem(keys[i], '1'); } catch (e) { /* приватный режим */ }
+            }
+        }
+        limitOverlay.hidden = true;
+    }
+
+    if (limitOverlay) {
+        var limitOk = document.getElementById('limit-overlay-ok');
+        if (limitOk) limitOk.addEventListener('click', function () { hideLimitOverlay(true); });
+    }
+
+    function checkLikeLimits(list) {
+        if (!limitOverlay || !list || !list.length) { limitFirstCheck = false; return; }
+        var unseen = [];
+        var keys = [];
+        for (var i = 0; i < list.length; i++) {
+            var item = list[i] || {};
+            var key = LIMIT_SEEN_PREFIX + (item.account || '') + ':' + Math.round(Number(item.until) || 0);
+            var seen = false;
+            try { seen = localStorage.getItem(key) === '1'; } catch (e) { seen = false; }
+            if (!seen) {
+                unseen.push(item);
+                keys.push(key);
+            }
+        }
+        var first = limitFirstCheck;
+        limitFirstCheck = false;
+        if (!unseen.length) return;
+        if (first && limitOverlay.dataset.server === '1') {
+            for (var j = 0; j < keys.length; j++) {
+                try { localStorage.setItem(keys[j], '1'); } catch (e) { /* приватный режим */ }
+            }
+            return;
+        }
+        if (!limitOverlay.hidden) return;
+        var parts = [];
+        for (var k = 0; k < unseen.length; k++) {
+            var it = unseen[k];
+            var d = new Date((Number(it.until) || 0) * 1000);
+            var hh = String(d.getHours());
+            var mm = String(d.getMinutes());
+            if (hh.length < 2) hh = '0' + hh;
+            if (mm.length < 2) mm = '0' + mm;
+            parts.push('У аккаунта «' + (it.label || it.account || 'общий') + '» закончились ❤️ на сегодня. Лайки вернутся в ' + hh + ':' + mm + '. Скроллинг выключен — включи его снова после этого времени.');
+        }
+        showLimitOverlay(parts.join(' '), keys);
+    }
+
     function poll() {
         if (!app) return;
         fetch('/chat/new-count', {headers: {'X-Requested-With': 'fetch'}})
             .then(function (r) { return r.json(); })
             .then(function (sig) {
+                if (sig && sig.like_limits) checkLikeLimits(sig.like_limits);
                 if (sig && sig.signature && sig.signature !== app.dataset.sig) {
                     app.dataset.sig = sig.signature;
                     return refreshFeed();

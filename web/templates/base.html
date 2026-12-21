@@ -76,13 +76,42 @@
 {% endblock %}
 
 <main class="app-main">
-    <div class="toast-wrap" id="toast-wrap" aria-live="polite">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% for category, message in messages %}
-                <div class="toast toast--{{ category }}">{{ message }}</div>
-            {% endfor %}
-        {% endwith %}
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% set ns = namespace(limit_msgs=[]) %}
+        {% for category, message in messages %}
+            {% if category == "like_limit" %}
+                {% set ns.limit_msgs = ns.limit_msgs + [message] %}
+            {% endif %}
+        {% endfor %}
+        {% if ns.limit_msgs %}
+    <div class="limit-overlay" id="limit-overlay" role="alertdialog" aria-modal="true"
+         aria-labelledby="limit-overlay-title" data-server="1">
+        <div class="limit-overlay__card">
+            <div class="limit-overlay__icon" aria-hidden="true">❤️</div>
+            <h2 class="limit-overlay__title" id="limit-overlay-title">Лимит ❤️ исчерпан</h2>
+            <p class="limit-overlay__text" id="limit-overlay-text">{{ ns.limit_msgs | join(' ') }}</p>
+            <button type="button" class="btn btn--primary limit-overlay__ok" id="limit-overlay-ok">Понятно</button>
+        </div>
     </div>
+        {% else %}
+    <div class="limit-overlay" id="limit-overlay" role="alertdialog" aria-modal="true"
+         aria-labelledby="limit-overlay-title" hidden>
+        <div class="limit-overlay__card">
+            <div class="limit-overlay__icon" aria-hidden="true">❤️</div>
+            <h2 class="limit-overlay__title" id="limit-overlay-title">Лимит ❤️ исчерпан</h2>
+            <p class="limit-overlay__text" id="limit-overlay-text"></p>
+            <button type="button" class="btn btn--primary limit-overlay__ok" id="limit-overlay-ok">Понятно</button>
+        </div>
+    </div>
+        {% endif %}
+    <div class="toast-wrap" id="toast-wrap" aria-live="polite">
+            {% for category, message in messages %}
+                {% if category != "like_limit" %}
+                <div class="toast toast--{{ category }}">{{ message }}</div>
+                {% endif %}
+            {% endfor %}
+    </div>
+    {% endwith %}
     {% block content %}{% endblock %}
 </main>
 

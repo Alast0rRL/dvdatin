@@ -275,8 +275,8 @@ class AccountEnginesMixin:
         reset = datetime.fromtimestamp(until).strftime("%H:%M")
         name = engine.account_session or "аккаунт"
         return (
-            f"Лимит ❤️ у {name} исчерпан до {reset} — {mode.value} не "
-            "включаю: на первой анкете для лайка лента встанет."
+            f"Лимит ❤️ у {name} исчерпан до {reset} — скроллинг не включаю: "
+            "на первой анкете для лайка лента встанет."
         )
 
     def stop_scroll_on_like_limit(self, session: str | None = None) -> bool:

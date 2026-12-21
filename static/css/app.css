@@ -1402,3 +1402,12 @@ a.seg__btn {
     .rate__btn { min-width: 0; flex: 1 1 0; padding-left: 6px; padding-right: 6px; font-size: 15px; }
     .dialogs { padding: 24px 12px 40px; }
 }
+
+/* ── Лимит ❤️: полноэкранное окно ── */
+.limit-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 24px; background: var(--backdrop); backdrop-filter: blur(6px); }
+.limit-overlay[hidden] { display: none; }
+.limit-overlay__card { width: min(100%, 440px); padding: 32px 28px 24px; text-align: center; background: var(--bg-soft); border: 1px solid var(--accent-line); border-radius: 24px; box-shadow: 0 24px 60px var(--shadow); }
+.limit-overlay__icon { font-size: 48px; line-height: 1; margin-bottom: 12px; }
+.limit-overlay__title { margin: 0 0 10px; font-size: 22px; color: var(--text); }
+.limit-overlay__text { margin: 0 0 22px; color: var(--text-soft); overflow-wrap: anywhere; }
+.limit-overlay__ok { min-width: 160px; }

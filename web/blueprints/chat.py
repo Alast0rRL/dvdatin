@@ -291,13 +291,28 @@ def feed() -> tuple:
 @login_required
 def new_count() -> tuple:
     """Сигнатура для polling: изменилась → обновить ленту."""
+    import time
+
     config_path = _get_config_path()
     _, account_session = _get_accounts(config_path)
-    signals = _get_db().get_chat_signals(
+    db = _get_db()
+    signals = db.get_chat_signals(
         account_session, _leo_chat_id(config_path)
     ) or {}
+    like_limits: list[dict[str, Any]] = []
+    try:
+        now = time.time()
+        names = db.get_account_names()
+        for session, until in db.get_like_limits().items():
+            if until > now:
+                label = names.get(session) or session or "общий"
+                like_limits.append({"account": session, "label": label, "until": until})
+    except Exception:
+        like_limits = []
     return (
-        json.dumps({"signature": _chat_signature(signals), **signals}),
+        json.dumps(
+            {"signature": _chat_signature(signals), "like_limits": like_limits, **signals}
+        ),
         200,
         {"Content-Type": "application/json; charset=utf-8"},
     )
@@ -379,7 +394,7 @@ def resume_search() -> tuple:
         else mode_block_reason_sync(Mode.SEMI_AUTO)
     )
     if block_reason is not None:
-        flash(block_reason, "error")
+        flash(block_reason, "like_limit")
         return redirect(_safe_next())
 
     try:

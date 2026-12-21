@@ -3088,3 +3088,116 @@ class TestStaleCsrf:
         assert flashes
         assert not any("секретный путь" in msg for _, msg in flashes)
         assert any("Отладке" in msg for _, msg in flashes)
+
+class TestLikeLimitOverlay:
+    """Полноэкранное окно при исчерпанном лимите лайков."""
+
+    def _fake_like_limit_collector(self):
+        import asyncio
+        import threading
+        from core.types import Mode
+        from web import actions as web_actions
+
+        switched = []
+
+        class _FakeCollector:
+            def set_mode(self, mode: Mode) -> None:
+                switched.append(mode)
+
+            async def mode_block_reason(self, mode: Mode, session=None) -> str | None:
+                return "Лимит ❤️ у dvai_2 исчерпан до 07:00 — скроллинг не включаю: на первой анкете для лайка лента встанет."
+
+            async def start_auto_stream(self) -> bool:
+                return True
+
+        worker_loop = asyncio.new_event_loop()
+        t = threading.Thread(target=worker_loop.run_forever, daemon=True)
+        t.start()
+        return _FakeCollector(), web_actions, worker_loop, t, switched
+
+    def test_blocked_scroll_shows_fullscreen_overlay(self, client, tmp_path) -> None:
+        """Блокировка скроллинга -> полноэкранное окно, не toast."""
+        _fake, web_actions, worker_loop, t, switched = self._fake_like_limit_collector()
+        _login(client)
+        try:
+            with patch("web.actions._loop", return_value=worker_loop):
+                web_actions.set_collector(_fake)
+                with client.session_transaction() as sess:
+                    token = sess.get("_csrf_token", "")
+                resp = client.post(
+                    "/settings/mode",
+                    data={"mode": "SEMI_AUTO", "csrf_token": token},
+                    follow_redirects=True,
+                )
+                assert resp.status_code == 200
+                body = resp.get_data(as_text=True)
+                assert 'id="limit-overlay"' in body
+                assert "Лимит \u2764\ufe0f исчерпан" in body
+                assert "Лимит \u2764\ufe0f у dvai_2 исчерпан" in body
+                m = re.search(r'<div class="limit-overlay"[^>]*id="limit-overlay"[^>]*>', body)
+                assert m, "overlay tag not found"
+                assert "hidden" not in m.group(0)
+                assert 'data-server="1"' in m.group(0)
+                assert 'class="toast toast--like_limit"' not in body
+                assert switched == []
+        finally:
+            web_actions.set_collector(None)
+            worker_loop.call_soon_threadsafe(worker_loop.stop)
+            t.join(timeout=5)
+
+    def test_normal_page_has_hidden_overlay(self, client) -> None:
+        """Обычная страница без like_limit flash -> overlay есть, но hidden."""
+        _login(client)
+        resp = client.get("/")
+        assert resp.status_code == 200
+        body = resp.get_data(as_text=True)
+        assert 'id="limit-overlay"' in body
+        m = re.search(r'<div class="limit-overlay"[^>]*id="limit-overlay"[^>]*>', body)
+        assert m
+        assert "hidden" in m.group(0)
+        assert 'data-server="1"' not in m.group(0)
+
+    def test_new_count_returns_active_like_limits(self, client, sync_db) -> None:
+        """new-count отдаёт только активные лимиты аккаунтов."""
+        import sqlite3
+        import time
+
+        _sync, db_path, _db = sync_db
+        conn = sqlite3.connect(str(db_path))
+        try:
+            conn.execute(
+                "INSERT OR REPLACE INTO app_state(key, value, updated_at) VALUES(?, ?, ?)",
+                ("likes_exhausted_until:dvai_2", str(time.time() + 3600), "2026-01-01T00:00:00"),
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO app_state(key, value, updated_at) VALUES(?, ?, ?)",
+                ("likes_exhausted_until:dvai", str(time.time() - 10), "2026-01-01T00:00:00"),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        _login(client)
+        resp = client.get("/chat/new-count")
+        assert resp.status_code == 200
+        data = json.loads(resp.get_data(as_text=True))
+        assert "like_limits" in data
+        limits = data["like_limits"]
+        assert len(limits) == 1
+        item = limits[0]
+        assert item["account"] == "dvai_2"
+        assert isinstance(item["until"], float)
+        assert item["until"] > time.time()
+
+    def test_app_js_like_limit_contract(self) -> None:
+        """app.js: есть ключ/проверка лимитов и нет innerHTML в showLimitOverlay."""
+        js = Path("static/js/app.js").read_text(encoding="utf-8")
+        assert "dvai.likeLimitSeen:" in js
+        assert "like_limits" in js
+        start = js.find("function showLimitOverlay(")
+        assert start != -1
+        end = js.find("function hideLimitOverlay(", start)
+        assert end != -1
+        chunk = js[start:end]
+        assert "innerHTML" not in chunk
+        assert "textContent" in chunk

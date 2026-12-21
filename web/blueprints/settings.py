@@ -176,7 +176,7 @@ def update_mode() -> tuple:
     from web.actions import mode_block_reason_sync
     block_reason = mode_block_reason_sync(mode)
     if block_reason is not None:
-        flash(block_reason, "error")
+        flash(block_reason, "like_limit")
         return redirect(redirect_target)
 
     live_status = "OK"
@@ -245,7 +245,7 @@ def _update_controls(
         from web.actions import mode_block_reason_sync
         block_reason = mode_block_reason_sync(Mode.SEMI_AUTO, account or None)
         if block_reason is not None:
-            flash(block_reason, "error")
+            flash(block_reason, "like_limit")
             return redirect(redirect_target)
 
     try:
