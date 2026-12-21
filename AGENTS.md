@@ -115,6 +115,9 @@ python -m pytest tests/test_ai.py -v
 - **Фото на `/rate` — целиком, без обрезки** (`object-fit: contain`, владелец 2026-11-02). Тест: `test_rate_photo_not_cropped`.
 - **Текст Leo в ленте — через фильтр `leo_text`** (экранирование + markdown-ссылки → `<a>`, только http(s)/tg). Тесты: `TestRedesign`.
 - **`app.js` удаляет незагрузившиеся картинки только из ленты/переписки** (`DROPPABLE_IMG`); фото `/rate` обрабатывает `rate.js` (заглушка «пропусти»). Тест: `test_broken_image_cleanup_only_for_feed_thumbs`.
+- **Лимит ❤️ — полноэкранное окно, не тост** (владелец, 2026-12-21): блокировка лимитом — flash-категория `like_limit`, опрос — `like_limits` в `/chat/new-count`, один показ на период (`dvai.likeLimitSeen:`). Тесты: `TestLikeLimitOverlay`.
+- **CSRF — только через `web/csrf.py`** (`csrf_valid` / `csrf_failure_response`), без голых 403; сырые исключения во flash не выводить — `logger.exception` + понятный текст. Тесты: `TestStaleCsrf`.
+- **fetch-запросы шлют `X-Requested-With: fetch`**: по нему `login_required` отвечает 401 JSON, а JS перезагружает страницу. Тесты: `TestAuthForFetch`.
 - **Логи, ошибки и текст из БД в JS — только через `textContent`**; `innerHTML` — лишь для HTML-фрагментов, отрисованных сервером (Jinja-экранирование).
 
 - **Вход — через Redline ID, пароль запасной** (владелец, 2026-12-19): при `DVAI_REDLINE_ID_VERIFY` `/login` ведёт на Redline ID, форма пароля — по `?password=1` или когда Redline ID не отвечает. Если Redline ID переедет (например, на 2FA :9093) — поменять `DVAI_REDLINE_ID_VERIFY` в `/opt/dvai/web.env`. Тесты: `tests/test_web_redline_id.py`.
