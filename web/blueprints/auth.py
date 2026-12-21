@@ -8,7 +8,9 @@ import time
 from functools import wraps
 from urllib.parse import urlsplit
 
-from flask import Blueprint, redirect, render_template, request, session, url_for, flash
+from flask import Blueprint, flash, jsonify, redirect, render_template, request, session, url_for
+
+from web.csrf import wants_json
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -94,7 +96,10 @@ def login_required(f):  # type: ignore[no-untyped-def]
         except RedlineIdUnavailable:
             if session.get("authenticated"):
                 return f(*args, **kwargs)
-            return redirect(url_for("auth.login", next=request.url))
+            target = url_for("auth.login", next=request.url)
+            if wants_json():
+                return jsonify(ok=False, error="Сессия истекла — войди снова", login=target), 401
+            return redirect(target)
         if ok:
             session["authenticated"] = True
             session["auth_via"] = "redline-id"
@@ -103,7 +108,10 @@ def login_required(f):  # type: ignore[no-untyped-def]
             return f(*args, **kwargs)
         session.pop("authenticated", None)
         session.pop("auth_via", None)
-        return redirect(data or url_for("auth.login", next=request.url))
+        target = data or url_for("auth.login", next=request.url)
+        if wants_json():
+            return jsonify(ok=False, error="Сессия истекла — войди снова", login=target), 401
+        return redirect(target)
     return decorated
 
 

@@ -2650,7 +2650,9 @@ class TestBotErrorPopup:
     """Ошибка бота (app_state.bot_error) → всплывающее окно на главной."""
 
     @staticmethod
-    def _set_error(db, at: str = "2026-10-23T13:01:48+00:00") -> None:
+    def _set_error(db, at: str | None = None) -> None:
+        if at is None:
+            at = datetime.now(timezone.utc).isoformat()
         payload = json.dumps({"at": at, "where": "collector:x:1",
                               "message": "AutoAction error: <boom>", "count": 2})
         asyncio.get_event_loop().run_until_complete(db.set_state("bot_error", payload))
@@ -2681,6 +2683,17 @@ class TestBotErrorPopup:
         _login(client)
         data = json.loads(client.get("/chat/feed").get_data(as_text=True))
         assert data["bot_error"] is None
+
+    def test_stale_error_not_shown(self, sync_db) -> None:
+        """Ошибка старше 72 ч не всплывает (прод: окно месячной давности)."""
+        sync, _, db = sync_db
+        old = (datetime.now(timezone.utc) - timedelta(hours=100)).isoformat()
+        self._set_error(db, at=old)
+        assert sync.get_bot_error() is None
+        assert sync.get_bot_error(max_age_hours=None) is not None
+        fresh = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+        self._set_error(db, at=fresh)
+        assert sync.get_bot_error()["at"] == fresh
 
 
 class TestDialogsPage:
@@ -3201,3 +3214,41 @@ class TestLikeLimitOverlay:
         chunk = js[start:end]
         assert "innerHTML" not in chunk
         assert "textContent" in chunk
+
+
+class TestAuthForFetch:
+    """Сессия истекла во время фонового опроса: 401 JSON, страница перезагрузится."""
+
+    def test_fetch_gets_401_json(self, client, monkeypatch) -> None:
+        monkeypatch.delenv("DVAI_REDLINE_ID_VERIFY", raising=False)
+        resp = client.get("/chat/new-count", headers={"X-Requested-With": "fetch"})
+        assert resp.status_code == 401
+        assert resp.get_json()["error"] == "Сессия истекла — войди снова"
+
+    def test_page_request_still_redirects(self, client, monkeypatch) -> None:
+        monkeypatch.delenv("DVAI_REDLINE_ID_VERIFY", raising=False)
+        assert client.get("/chat/new-count").status_code == 302
+
+    def test_js_reloads_on_401(self) -> None:
+        for name in ("app.js", "rate.js"):
+            js = Path("static/js/" + name).read_text(encoding="utf-8")
+            assert "status === 401" in js and "location.reload()" in js
+        app_js = Path("static/js/app.js").read_text(encoding="utf-8")
+        assert app_js.count(".then(handleAuth)") >= 4
+
+
+class TestFiltersAgeParsing:
+    """Возраст не числом → значения по умолчанию числами, не строкой «18»."""
+
+    def test_bad_age_falls_back_to_int(self, client, tmp_path) -> None:
+        import yaml
+        _login(client)
+        with client.session_transaction() as sess:
+            token = sess.get("_csrf_token", "")
+        resp = client.post("/settings/filters", data={
+            "csrf_token": token, "age_min": "abc", "age_max": "", "city_allowed": "",
+        })
+        assert resp.status_code == 302
+        with open(tmp_path / "config.yaml", encoding="utf-8") as f:
+            age = yaml.safe_load(f)["filters"]["age"]
+        assert age == {"min": 18, "max": 19}

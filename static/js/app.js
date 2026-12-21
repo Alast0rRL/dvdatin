@@ -9,6 +9,16 @@
     var drawer = document.getElementById('drawer');
     var backdrop = document.getElementById('drawer-backdrop');
 
+    var reloading = false;
+    function handleAuth(r) {
+        if (r.status === 401 && !reloading) {
+            reloading = true;
+            window.location.reload();
+            throw new Error('auth');
+        }
+        return r;
+    }
+
     /* ── Переключатель темы ──────────────────────────────────────── */
     /* Тема применена инлайном ДО отрисовки (partials/theme_boot.html);
        здесь только переключаем и запоминаем выбор. */
@@ -242,7 +252,9 @@
     }
 
     function fetchPage(page) {
-        return fetch('/chat/feed?page=' + page).then(function (r) { return r.json(); });
+        return fetch('/chat/feed?page=' + page, {headers: {'X-Requested-With': 'fetch'}})
+            .then(handleAuth)
+            .then(function (r) { return r.json(); });
     }
 
     function setLoadMoreState(pagesLoaded, totalPages) {
@@ -293,7 +305,8 @@
         var n = loadedPages();
         // Один срез на все загруженные страницы: параллельные запросы по
         // OFFSET разъезжались, если между ними приходило новое сообщение.
-        return fetch('/chat/feed?page=1&pages=' + n)
+        return fetch('/chat/feed?page=1&pages=' + n, {headers: {'X-Requested-With': 'fetch'}})
+            .then(handleAuth)
             .then(function (r) { return r.json(); })
             .then(function (first) {
                 var totalPages = first.total_pages || 1;
@@ -437,6 +450,7 @@
     function poll() {
         if (!app) return;
         fetch('/chat/new-count', {headers: {'X-Requested-With': 'fetch'}})
+            .then(handleAuth)
             .then(function (r) { return r.json(); })
             .then(function (sig) {
                 if (sig && sig.like_limits) checkLikeLimits(sig.like_limits);
@@ -567,6 +581,7 @@
         var level = levelSel ? levelSel.value : '';
         var url = '/chat/debug?limit=300' + (level ? '&level=' + encodeURIComponent(level) : '');
         fetch(url, {headers: {'X-Requested-With': 'fetch'}})
+            .then(handleAuth)
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 renderDebugState(data.state);

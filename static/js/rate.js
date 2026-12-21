@@ -20,6 +20,16 @@
     var undoBtn = document.getElementById('rate-undo');
     var badge = document.getElementById('rate-badge');
 
+    var reloading = false;
+    function handleAuth(r) {
+        if (r.status === 401 && !reloading) {
+            reloading = true;
+            window.location.reload();
+            throw new Error('auth');
+        }
+        return r;
+    }
+
     var QUEUE_MIN = 8;      // держим в очереди не меньше фото (грузятся заранее)
     var QUEUE_FETCH = 10;   // сколько анкет просить за раз (= RATE_BATCH_MAX)
     var SWIPE_SHARE = 0.25; // доля ширины карточки, после которой свайп = оценка
@@ -68,6 +78,7 @@
         loading = true;
         var url = '/rate/next?limit=' + QUEUE_FETCH + '&exclude=' + profileIds().join(',');
         fetch(url, {headers: {'X-Requested-With': 'fetch'}})
+            .then(handleAuth)
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 loading = false;
@@ -169,6 +180,11 @@
         Object.keys(data || {}).forEach(function (k) { body.append(k, data[k]); });
         return fetch(url, {method: 'POST', body: body, headers: {'X-Requested-With': 'fetch'}})
             .then(function (r) {
+                if (r.status === 401 && !reloading) {
+                    reloading = true;
+                    window.location.reload();
+                    throw new Error('auth');
+                }
                 // Протухший CSRF: сервер прислал свежий токен — повторяем один раз.
                 if (r.status === 403 && !retried) {
                     return r.json().catch(function () { return null; }).then(function (j) {

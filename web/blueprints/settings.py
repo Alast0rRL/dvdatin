@@ -44,8 +44,8 @@ def update_filters() -> tuple:
         return csrf_failure_response()
 
     config_path = _get_config_path()
-    age_min = request.form.get("age_min", "18", type=int)
-    age_max = request.form.get("age_max", "19", type=int)
+    age_min = request.form.get("age_min", 18, type=int)
+    age_max = request.form.get("age_max", 19, type=int)
     city_raw = request.form.get("city_allowed", "")
     city_allowed = [c.strip() for c in city_raw.split(",") if c.strip()]
 
