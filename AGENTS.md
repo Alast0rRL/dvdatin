@@ -8,7 +8,7 @@
 # Run the app
 python main.py
 
-# Run all tests (~1200 total, no linter/formatter configured)
+# Run all tests (~1500 total, no linter/formatter configured)
 python -m pytest tests/ -v
 
 # Run a single test file
@@ -116,6 +116,8 @@ python -m pytest tests/test_ai.py -v
 - **Текст Leo в ленте — через фильтр `leo_text`** (экранирование + markdown-ссылки → `<a>`, только http(s)/tg). Тесты: `TestRedesign`.
 - **`app.js` удаляет незагрузившиеся картинки только из ленты/переписки** (`DROPPABLE_IMG`); фото `/rate` обрабатывает `rate.js` (заглушка «пропусти»). Тест: `test_broken_image_cleanup_only_for_feed_thumbs`.
 - **Логи, ошибки и текст из БД в JS — только через `textContent`**; `innerHTML` — лишь для HTML-фрагментов, отрисованных сервером (Jinja-экранирование).
+
+- **Вход — через Redline ID, пароль запасной** (владелец, 2026-12-19): при `DVAI_REDLINE_ID_VERIFY` `/login` ведёт на Redline ID, форма пароля — по `?password=1` или когда Redline ID не отвечает. Если Redline ID переедет (например, на 2FA :9093) — поменять `DVAI_REDLINE_ID_VERIFY` в `/opt/dvai/web.env`. Тесты: `tests/test_web_redline_id.py`.
 
 ### Безопасность и приватность
 - **Секреты не коммитить**: `config/config.yaml`, `config/preferences.yaml`, `proxy/`, `data/` — gitignored; в git только `*.example.yaml`.
