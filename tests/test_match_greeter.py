@@ -267,6 +267,27 @@ class TestSpamBlock:
         assert run(greeter.greet(client, "dvai", self.olesya, "AUTO")) == "ALREADY"
         assert client.send_file.await_count == 1
 
+    def test_deleted_username_is_no_user_not_error(self) -> None:
+        """«No user has … as username»: аккаунт удалён/сменил ник — WARNING,
+        NO_USER, не ERROR (иначе окно «Ошибка бота» на сайте), не повторяем."""
+        from loguru import logger
+
+        levels: list[str] = []
+        sink = logger.add(lambda m: levels.append(m.record["level"].name))
+        try:
+            db = make_state_db()
+            client = make_client()
+            client.send_file = AsyncMock(
+                side_effect=ValueError('No user has "lkk263" as username')
+            )
+            greeter = MatchGreeter(MatchGreetingConfig(), db)
+            assert run(greeter.greet(client, "dvai", self.olesya, "AUTO")) == "NO_USER"
+            assert "NO_USER" in db.store["match_greeting:dvai:lkk263"]
+            assert run(greeter.greet(client, "dvai", self.olesya, "AUTO")) == "ALREADY"
+        finally:
+            logger.remove(sink)
+        assert "ERROR" not in levels and "WARNING" in levels
+
     def test_text_too_many_requests_is_spam_block(self) -> None:
         db = make_state_db()
         client = make_client()

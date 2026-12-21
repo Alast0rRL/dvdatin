@@ -165,6 +165,14 @@ class MatchGreeter:
                 )
                 await self._mark(key, "NO_ACCESS", match)
                 return "NO_ACCESS"
+            err_text = str(e)
+            err_name = type(e).__name__
+            if "No user has" in err_text or err_name in ("UsernameNotOccupiedError", "UsernameInvalidError"):
+                logger.warning(
+                    f"MatchGreeting: {match.name} ({target}) — аккаунт удалён или сменил ник, не пишу"
+                )
+                await self._mark(key, "NO_USER", match)
+                return "NO_USER"
             logger.error(
                 f"MatchGreeting: не удалось написать {match.name} ({target}): {e}"
             )

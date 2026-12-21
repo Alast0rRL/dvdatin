@@ -515,6 +515,23 @@ class MatchDialogsMixin:
                 f"только от Premium — бот не пишет{via}. Напиши ей сам с "
                 f"{source or session or 'аккаунта'}."
             )
+        elif status == "NO_USER":
+            user_id = int(match.telegram_user_id or 0)
+            if user_id:
+                try:
+                    await self._db.add_match_dialog(
+                        session, user_id, name=match.name or "",
+                    )
+                    await self._db.update_match_dialog(
+                        session, user_id, status="NO_USER",
+                    )
+                except Exception as e:
+                    logger.error(f"MatchGreeting: не отметил {match.name}: {e}")
+            await self._auto_engine.notify_owner(
+                f"⚠️ Взаимный лайк: {match.name} ({who}) — аккаунт удалён "
+                f"или сменил ник, бот не пишет{via}. Напиши ей сам с "
+                f"{source or session or 'аккаунта'}."
+            )
         elif status == "SPAM_BLOCK":
             until = await self._match_greeter.paused_until(session)
             when = (

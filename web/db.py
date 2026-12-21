@@ -570,10 +570,12 @@ class SyncDB:
             return None
         return data if isinstance(data, dict) else None
 
-    def get_bot_error(self) -> dict[str, Any] | None:
+    def get_bot_error(self, max_age_hours: float | None = 72) -> dict[str, Any] | None:
         """Последняя ошибка бота (collectors/error_reporter.py) или None.
 
         JSON: ``at``, ``where``, ``message``, ``count`` — для всплывающего окна.
+        Слишком старые записи (по ``at``) не показываем, чтобы ошибка месячной
+        давности не висела вечно. ``max_age_hours=None`` отключает проверку.
         """
         raw = self.get_app_state("bot_error")
         if not raw:
@@ -582,7 +584,22 @@ class SyncDB:
             data = json.loads(raw)
         except Exception:
             return None
-        return data if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            return None
+        if max_age_hours is not None:
+            at = data.get("at")
+            if isinstance(at, str):
+                try:
+                    ts = datetime.fromisoformat(at)
+                    if ts.tzinfo is None:
+                        ts = ts.replace(tzinfo=timezone.utc)
+                    age_hours = (datetime.now(timezone.utc) - ts).total_seconds() / 3600
+                    if age_hours > max_age_hours:
+                        return None
+                except Exception:
+                    # Неразбираемая дата — оставляем запись как раньше.
+                    pass
+        return data
 
     def get_chat_signals(
         self, account_session: str = "", chat_id: int | None = None,

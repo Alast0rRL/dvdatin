@@ -71,7 +71,7 @@ _BOT_STEPS: frozenset[str] = frozenset({"after_pin", "wait_more", "tell_me", "wa
 #: Статусы, при которых бот ещё ведёт переписку.
 _BOT_STATUSES: frozenset[str] = frozenset({"WAITING_REPLY", "SCHEDULED"})
 #: Бот не смог написать — пишет владелец.
-_OWNER_STATUSES: frozenset[str] = frozenset({"NO_ACCESS", "NO_PROFILE", "OTHER_ACCOUNT", "ERROR"})
+_OWNER_STATUSES: frozenset[str] = frozenset({"NO_ACCESS", "NO_PROFILE", "OTHER_ACCOUNT", "ERROR", "NO_USER"})
 
 
 @dataclass(frozen=True)
