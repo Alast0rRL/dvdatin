@@ -98,6 +98,14 @@ def test_login_page_with_redline_cookie_goes_to_next(client, verify_server) -> N
     assert "evil" not in resp.headers["Location"]
 
 
-def test_password_form_still_available(client, verify_server) -> None:  # noqa: F811
-    resp = client.get("/login?password=1")
-    assert resp.status_code == 200
+def test_password_is_closed_while_redline_id_answers(client, verify_server) -> None:  # noqa: F811
+    for resp in (client.get("/login?password=1"), client.post("/login?password=1", data={"password": "x"})):
+        assert resp.status_code == 302
+        assert resp.headers["Location"].startswith("https://home.redline.surf/auth/")
+    with client.session_transaction() as sess:
+        assert not sess.get("authenticated")
+
+
+def test_password_form_opens_when_redline_id_is_down(client, monkeypatch) -> None:  # noqa: F811
+    monkeypatch.setenv("DVAI_REDLINE_ID_VERIFY", "http://127.0.0.1:9/auth/api/verify")
+    assert client.get("/login").status_code == 200

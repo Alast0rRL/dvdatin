@@ -383,7 +383,7 @@ export DVAI_WEB_PORT="5000"                      # порт (по умолчан
 export DVAI_WEB_COOKIE_SECURE="0"                # 1 — только за HTTPS-реверс-прокси
 ```
 
-**Вход через Redline ID (с 2026-12-19, в main с 2026-12-21).** Если задан `DVAI_REDLINE_ID_VERIFY`, сайт сам спрашивает Redline ID: `/login` сразу уводит на вход Redline ID (кука `redline.surf` общая с Home, повторно входить не нужно), а форма пароля — только запасная: открывается по `/login?password=1` или сама, когда Redline ID не отвечает (`web/blueprints/auth.py`, тесты `tests/test_web_redline_id.py`).
+**Вход через Redline ID (с 2026-12-19, в main с 2026-12-21).** Если задан `DVAI_REDLINE_ID_VERIFY`, сайт сам спрашивает Redline ID: `/login` сразу уводит на вход Redline ID (кука `redline.surf` общая с Home, повторно входить не нужно), а пароль — только аварийный: форма и POST принимаются, лишь когда Redline ID не отвечает (обход `/login?password=1` убран 2026-12-22) (`web/blueprints/auth.py`, тесты `tests/test_web_redline_id.py`).
 
 ```bash
 export DVAI_REDLINE_ID_VERIFY="http://127.0.0.1:9092/auth/api/verify"  # forward-auth Redline ID; пусто — только пароль

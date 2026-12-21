@@ -120,7 +120,7 @@ python -m pytest tests/test_ai.py -v
 - **fetch-запросы шлют `X-Requested-With: fetch`**: по нему `login_required` отвечает 401 JSON, а JS перезагружает страницу. Тесты: `TestAuthForFetch`.
 - **Логи, ошибки и текст из БД в JS — только через `textContent`**; `innerHTML` — лишь для HTML-фрагментов, отрисованных сервером (Jinja-экранирование).
 
-- **Вход — через Redline ID, пароль запасной** (владелец, 2026-12-19): при `DVAI_REDLINE_ID_VERIFY` `/login` ведёт на Redline ID, форма пароля — по `?password=1` или когда Redline ID не отвечает. Если Redline ID переедет (например, на 2FA :9093) — поменять `DVAI_REDLINE_ID_VERIFY` в `/opt/dvai/web.env`. Тесты: `tests/test_web_redline_id.py`.
+- **Вход — через Redline ID, пароль запасной** (владелец, 2026-12-19): при `DVAI_REDLINE_ID_VERIFY` `/login` ведёт на Redline ID, пароль (форма и POST) работает только когда Redline ID не отвечает (с 2026-12-22, раньше был обход по `?password=1`). Если Redline ID переедет (например, на 2FA :9093) — поменять `DVAI_REDLINE_ID_VERIFY` в `/opt/dvai/web.env`. Тесты: `tests/test_web_redline_id.py`.
 
 ### Безопасность и приватность
 - **Секреты не коммитить**: `config/config.yaml`, `config/preferences.yaml`, `proxy/`, `data/` — gitignored; в git только `*.example.yaml`.

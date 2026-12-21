@@ -120,21 +120,20 @@ def login() -> str | tuple:
     if session.get("authenticated"):
         return redirect(url_for("chat.index"))
 
-    # С Redline ID форма пароля — только запасная: открыта по ?password=1
-    # или когда Redline ID не ответил.
-    if request.method == "GET" and request.args.get("password") != "1":
-        try:
-            ok, data = redline_id_check()
-        except RedlineIdUnavailable:
-            ok, data = None, None
+    # С Redline ID пароль — только аварийный: пока Redline ID отвечает,
+    # ни форма, ни POST с паролем не работают (иначе это обход второго фактора).
+    try:
+        ok, data = redline_id_check()
+    except RedlineIdUnavailable:
+        ok, data = None, None
+    if ok is not None:
         if ok:
             session["authenticated"] = True
             session["auth_via"] = "redline-id"
             session["rid_checked"] = time.time()
             session.permanent = True
             return redirect(_safe_next())
-        if ok is False and data:
-            return redirect(data)
+        return redirect(data or url_for("auth.login"))
 
     if request.method == "POST":
         from flask import current_app
