@@ -33,6 +33,8 @@ from flask import (
     url_for,
 )
 
+from web.csrf import csrf_failure_response, csrf_valid
+
 from app.strictness import STRICTNESS_PRESETS, detect_strictness, read_like_share
 from web.blueprints.auth import login_required
 from web.blueprints.settings import _get_accounts, _load_preferences
@@ -307,9 +309,8 @@ def new_count() -> tuple:
 @login_required
 def captcha_answer(captcha_id: int) -> tuple:
     """Ответ на капчу прямо из ленты: учит бота + сразу отправляет Leo."""
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     answer = (request.form.get("answer", "") or "").strip()
     if not answer:
@@ -349,9 +350,8 @@ def captcha_answer(captcha_id: int) -> tuple:
 @login_required
 def captcha_delete(captcha_id: int) -> tuple:
     """«Забыть» капчу (из ленты или из блока ждущих)."""
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     _get_db().delete_captcha(captcha_id)
     flash("Капча удалена из памяти", "success")
@@ -366,9 +366,8 @@ def resume_search() -> tuple:
     Возвращает режим до остановки, жмёт «Показать» на карточке лайка
     (если она ещё активна) и продолжает ленту.
     """
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     from core.types import Mode
     from web.actions import mode_block_reason_sync, resume_search_sync
@@ -409,9 +408,8 @@ def profile_action(profile_id: int, action: str) -> tuple:
     if action not in ("LIKE", "DISLIKE"):
         return ("Invalid action", 400)
 
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     db = _get_db()
     ai_decision = db.get_latest_ai_decision(profile_id)

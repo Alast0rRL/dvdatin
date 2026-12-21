@@ -18,8 +18,10 @@ from typing import Any
 
 from flask import (
     Blueprint, Response, abort, current_app, flash, json, redirect,
-    render_template, request, session, url_for,
+    render_template, request, url_for,
 )
+
+from web.csrf import csrf_failure_response, csrf_valid
 
 from web.blueprints.auth import login_required
 from app.config import ChatFoldersConfig
@@ -184,9 +186,8 @@ def index() -> str:
 @login_required
 def take(session_name: str, user_id: int) -> Response:
     """«Забрать себе»: шаг сценария ``owner`` — бот ей больше не пишет."""
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return Response("CSRF token invalid", status=403)
+    if not csrf_valid():
+        return csrf_failure_response()
     if _get_db().take_dialog_to_owner(session_name, user_id):
         flash("Забрал себе: бот ей больше не пишет", "success")
     else:

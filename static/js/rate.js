@@ -163,12 +163,22 @@
         refill();
     }
 
-    function post(url, data) {
+    function post(url, data, retried) {
         var body = new FormData();
         body.append('csrf_token', csrf);
         Object.keys(data || {}).forEach(function (k) { body.append(k, data[k]); });
         return fetch(url, {method: 'POST', body: body, headers: {'X-Requested-With': 'fetch'}})
             .then(function (r) {
+                // Протухший CSRF: сервер прислал свежий токен — повторяем один раз.
+                if (r.status === 403 && !retried) {
+                    return r.json().catch(function () { return null; }).then(function (j) {
+                        if (j && typeof j.csrf_token === 'string' && j.csrf_token) {
+                            csrf = j.csrf_token;
+                            return post(url, data, true);
+                        }
+                        throw new Error('HTTP 403');
+                    });
+                }
                 if (!r.ok) throw new Error('HTTP ' + r.status);
                 return r.json();
             });

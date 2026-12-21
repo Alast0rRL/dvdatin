@@ -5,7 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-from flask import Blueprint, current_app, flash, redirect, request, session, url_for
+from flask import Blueprint, current_app, flash, redirect, request, url_for
+from loguru import logger
+
+from web.csrf import csrf_failure_response, csrf_valid
 
 from web.blueprints.auth import login_required
 from web.db import SyncDB
@@ -37,10 +40,8 @@ def settings() -> tuple:
 @login_required
 def update_filters() -> tuple:
     """Обновляет настройки фильтров в config.yaml."""
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     config_path = _get_config_path()
     age_min = request.form.get("age_min", "18", type=int)
@@ -51,8 +52,9 @@ def update_filters() -> tuple:
     try:
         _update_filters_in_yaml(config_path, age_min, age_max, city_allowed)
         flash("Фильтры обновлены", "success")
-    except Exception as e:
-        flash(f"Ошибка сохранения: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (filters)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
 
     return redirect(url_for("chat.index"))
 
@@ -63,10 +65,8 @@ def update_strictness() -> tuple:
     """Строгость отбора: photo_taste.like_share в config.yaml и на лету."""
     from app.strictness import STRICTNESS_PRESETS
 
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     key = (request.form.get("strictness") or "").strip()
     if key not in STRICTNESS_PRESETS:
@@ -91,8 +91,9 @@ def update_strictness() -> tuple:
         tail = (" — применено сразу" if status == "OK"
                 else " — применится после перезапуска бота")
         flash(f"Строгость: {label}{tail}", "success")
-    except Exception as e:
-        flash(f"Ошибка сохранения: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (strictness)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
 
     return redirect(url_for("chat.index"))
 
@@ -101,10 +102,8 @@ def update_strictness() -> tuple:
 @login_required
 def update_city_preset() -> tuple:
     """Переключает городской пресет (города, радиус, utc_offset_hours)."""
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     preset_key = (request.form.get("city_preset") or "").strip()
     config_path = _get_config_path()
@@ -123,8 +122,9 @@ def update_city_preset() -> tuple:
         flash(f"Город: {title}", "success")
     except ValueError:
         flash(f"Неизвестный пресет города: {preset_key}", "error")
-    except Exception as e:
-        flash(f"Ошибка сохранения: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (city)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
 
     return redirect(url_for("chat.index"))
 
@@ -140,10 +140,8 @@ def update_mode() -> tuple:
     аккаунта — прежний общий режим. Персистит в config.yaml И переключает
     живой коллектор через бридж (web.actions) — без рестарта.
     """
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     # Кнопки строки аккаунта: scroll=on|off или auto=on|off.
     toggle = next((k for k in ("scroll", "auto") if k in request.form), "")
@@ -186,8 +184,9 @@ def update_mode() -> tuple:
         from app.config import AppConfig
         config = AppConfig.load(config_path)
         config.persist_mode(config_path, mode)
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (mode)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
         return redirect(redirect_target)
 
     # Живое переключение: обновляем AutoActionEngine и пробуем запустить ленту.
@@ -255,8 +254,9 @@ def _update_controls(
             config.persist_account_controls(config_path, account, new)
         else:
             config.persist_mode(config_path, new.legacy_mode)
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (controls)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
         return redirect(redirect_target)
 
     try:
@@ -286,10 +286,8 @@ def update_redirect() -> tuple:
     (при двух аккаунтах — просто вкл/выкл). Персистит в config.yaml
     (``auto_actions.account_redirects``) и меняет живой коллектор.
     """
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     account = (request.form.get("account_session") or "").strip()
     redirect_target = request.form.get("next", "")
@@ -315,8 +313,9 @@ def update_redirect() -> tuple:
         from app.config import AppConfig
         config = AppConfig.load(config_path)
         config.persist_account_redirect(config_path, account, target)
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (redirect)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
         return redirect(redirect_target)
 
     try:
@@ -349,10 +348,8 @@ def update_audience() -> tuple:
     на одном аккаунте, прежний возвращается к девушкам); на аккаунте кентов —
     возвращает девушек. Персистит ``friends`` в config.yaml, меняет на лету.
     """
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     account = (request.form.get("account_session") or "").strip()
     redirect_target = request.form.get("next", "")
@@ -371,8 +368,9 @@ def update_audience() -> tuple:
         from app.config import AppConfig
         config = AppConfig.load(config_path)
         config.persist_friends_account(config_path, target)
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (audience)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
         return redirect(redirect_target)
 
     try:
@@ -403,10 +401,8 @@ def update_account() -> tuple:
 
     Режимы аккаунтов не трогает — у каждого своя строка в шапке.
     """
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return ("CSRF token invalid", 403)
+    if not csrf_valid():
+        return csrf_failure_response()
 
     account_session = request.form.get("account_session", "")
     redirect_target = request.form.get("next", "")
@@ -424,8 +420,9 @@ def update_account() -> tuple:
         from app.config import AppConfig
         config = AppConfig.load(config_path)
         config.persist_account_session(config_path, account_session)
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (account)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
         return redirect(redirect_target)
 
     # Живое переключение: обновляем AutoActionEngine и пробуем запустить ленту.
@@ -452,10 +449,8 @@ def update_account() -> tuple:
 @login_required
 def update_preferences() -> tuple:
     """Обновляет preferences.yaml (SKIP/LIKE правила)."""
-    token = request.form.get("csrf_token", "")
-    if token != session.get("_csrf_token"):
-        flash("Ошибка безопасности", "error")
-        return redirect(url_for("chat.index"))
+    if not csrf_valid():
+        return csrf_failure_response()
 
     config_path = _get_config_path()
     prefs_path = config_path.parent / "preferences.yaml"
@@ -468,8 +463,9 @@ def update_preferences() -> tuple:
         with open(prefs_path, "w", encoding="utf-8") as f:
             yaml.dump(prefs_data, f, allow_unicode=True, default_flow_style=False)
         flash("Предпочтения обновлены", "success")
-    except Exception as e:
-        flash(f"Ошибка: {e}", "error")
+    except Exception:
+        logger.exception("Web: не удалось сохранить настройки (preferences)")
+        flash("Не удалось сохранить настройку — подробности в «Отладке» (кнопка в шапке)", "error")
 
     return redirect(url_for("chat.index"))
 

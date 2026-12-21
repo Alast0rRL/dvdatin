@@ -18,7 +18,9 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from flask import Blueprint, abort, current_app, jsonify, render_template, request, session, url_for
+from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
+
+from web.csrf import csrf_failure_response, csrf_valid
 
 from web.blueprints.auth import login_required
 from web.db import SyncDB
@@ -53,11 +55,6 @@ def _cached_profile_ids() -> set[int]:
         pass
     _cached.update(at=now, ids=ids)
     return ids
-
-
-def _check_csrf() -> None:
-    if request.form.get("csrf_token", "") != session.get("_csrf_token"):
-        abort(403)
 
 
 def _item_json(item: dict[str, Any]) -> dict[str, Any]:
@@ -104,7 +101,8 @@ def next_items() -> Any:
 @rate_bp.route("/rate/<int:profile_id>/<int:message_id>", methods=["POST"])
 @login_required
 def rate(profile_id: int, message_id: int) -> Any:
-    _check_csrf()
+    if not csrf_valid():
+        return csrf_failure_response(as_json=True)
     rating = (request.form.get("rating") or "").upper()
     if rating not in SyncDB.PHOTO_RATINGS:
         abort(400)
@@ -116,7 +114,8 @@ def rate(profile_id: int, message_id: int) -> Any:
 @rate_bp.route("/rate/<int:profile_id>/<int:message_id>/undo", methods=["POST"])
 @login_required
 def undo(profile_id: int, message_id: int) -> Any:
-    _check_csrf()
+    if not csrf_valid():
+        return csrf_failure_response(as_json=True)
     db = _get_db()
     db.delete_photo_item_rating(profile_id, message_id)
     return jsonify(ok=True, stats=db.get_photo_rating_stats())

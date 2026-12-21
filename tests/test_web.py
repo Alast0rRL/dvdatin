@@ -745,7 +745,7 @@ class TestProfileInFeed:
         sync, _, _ = sync_db
         _login(client)
         resp = client.post("/chat/profile/2/LIKE", data={"csrf_token": "bad", "next": "/"})
-        assert resp.status_code == 403
+        assert resp.status_code == 302
         assert sync.get_human_decision(2) is None
 
     def test_review_action_invalid_action(self, client) -> None:
@@ -1293,7 +1293,7 @@ class TestCSRF:
             "/settings/filters",
             data={"age_min": "18", "age_max": "19", "city_allowed": ""},
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 302
 
 
 # ── Security Headers Tests ──────────────────────────────────────
@@ -1622,7 +1622,7 @@ class TestCaptchas:
             f"/chat/captcha/{captcha_id}/answer",
             data={"answer": "Пока без Premium", "csrf_token": "bad"},
         )
-        assert resp.status_code == 403
+        assert resp.status_code == 302
         assert sync.get_pending_captchas()
 
     def test_delete_captcha(self, sync_db) -> None:
@@ -1912,7 +1912,7 @@ class TestStreamErrorBanner:
     def test_resume_route_requires_csrf(self, client) -> None:
         _login(client)
         resp = client.post("/chat/resume", data={"csrf_token": "bad"})
-        assert resp.status_code == 403
+        assert resp.status_code == 302
 
 
 class TestFeedAlbums:
@@ -2793,7 +2793,7 @@ class TestDialogsPage:
         _login(client)
         page = client.get("/dialogs?folder=auto").get_data(as_text=True)
         assert "бот ведёт" in page and "Забрать себе" in page
-        assert client.post("/dialogs/dvai/77/take").status_code == 403
+        assert client.post("/dialogs/dvai/77/take").status_code == 302
         with client.session_transaction() as sess:
             token = sess["_csrf_token"]
         resp = client.post("/dialogs/dvai/77/take", data={"csrf_token": token})
@@ -3028,3 +3028,63 @@ class TestStrictness:
         data = client.get("/").get_data(as_text=True)
         assert 'name="strictness"' in data
         assert '<option value="strict" selected>' in data
+
+
+class TestStaleCsrf:
+    """Протухший CSRF-токен: дружелюбный ответ вместо голой 403."""
+
+    def test_form_stale_csrf_redirects_with_flash(self, client) -> None:
+        _login(client)
+        resp = client.post(
+            "/settings/filters",
+            data={"csrf_token": "bad", "next": "/dialogs"},
+        )
+        assert resp.status_code == 302
+        assert resp.headers.get("Location", "").endswith("/dialogs")
+        with client.session_transaction() as sess:
+            flashes = sess.get("_flashes", [])
+        assert ("warning", "Страница устарела — обновлена, повтори действие") in flashes
+
+    def test_fetch_stale_csrf_returns_json(self, client) -> None:
+        _login(client)
+        with client.session_transaction() as sess:
+            expected = sess.get("_csrf_token", "")
+        resp = client.post(
+            "/chat/resume",
+            data={"csrf_token": "bad"},
+            headers={"X-Requested-With": "fetch"},
+        )
+        assert resp.status_code == 403
+        data = resp.get_json()
+        assert data["error"] == "Страница устарела — обновлена, повтори действие"
+        assert data["csrf_token"] == expected
+
+    def test_rate_stale_csrf_returns_json(self, client) -> None:
+        _login(client)
+        with client.session_transaction() as sess:
+            expected = sess.get("_csrf_token", "")
+        resp = client.post("/rate/1/111", data={"rating": "LIKE", "csrf_token": "bad"})
+        assert resp.status_code == 403
+        data = resp.get_json()
+        assert data["error"] == "Страница устарела — обновлена, повтори действие"
+        assert data["csrf_token"] == expected
+
+    def test_raw_exception_not_leaked(self, client, monkeypatch) -> None:
+        _login(client)
+        with client.session_transaction() as sess:
+            token = sess.get("_csrf_token", "")
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("секретный путь /opt/x")
+
+        monkeypatch.setattr("web.blueprints.settings._update_filters_in_yaml", boom)
+        resp = client.post(
+            "/settings/filters",
+            data={"csrf_token": token, "age_min": "18", "age_max": "19", "city_allowed": ""},
+        )
+        assert resp.status_code == 302
+        with client.session_transaction() as sess:
+            flashes = sess.get("_flashes", [])
+        assert flashes
+        assert not any("секретный путь" in msg for _, msg in flashes)
+        assert any("Отладке" in msg for _, msg in flashes)
