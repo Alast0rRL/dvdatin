@@ -10,8 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from telethon.errors import FloodWaitError
 
-from app.config import AppConfig, MatchIntroConfig, MatchScriptConfig
-from collectors.dvinchik_collector import DvinchikCollector
+from app.config import MatchIntroConfig, MatchScriptConfig
 from collectors.match_intro import (
     ERROR,
     INTRO_SENT,
@@ -29,7 +28,6 @@ from collectors.match_intro import (
 from database.database import Database
 from models.raw import ParsedMatch
 from tests.mocks import async_iter
-from tests.test_collector import make_config, make_db_mock
 from tests.test_match_greeter import LEO
 from tests.test_match_greeter import TestCollectorGreetsOnMatch as _Greeting
 

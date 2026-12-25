@@ -6,16 +6,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
-import pytest
-
-from models.features import Feature, FeatureType, ScoringResult, ScoringStatus, SCORING_VERSION
-from models.decision import AIDecision, AIDecisionResult
-from models.filter import FilterDecision
+from models.features import Feature, FeatureType, ScoringStatus, SCORING_VERSION
+from models.decision import AIDecision
 from services.profile_normalizer import normalize_text, normalize_for_matching
-from services.feature_extractor import FeatureExtractor, ExtractionResult
-from services.score_engine import ScoreEngine, ScoreConfig
+from services.feature_extractor import FeatureExtractor
+from services.score_engine import ScoreEngine
 from services.decision_service import DecisionService
 
 

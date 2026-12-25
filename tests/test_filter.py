@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from pathlib import Path
 
 import pytest
 
 from app.config import AppConfig
 from database.database import Database
-from models.filter import FilterDecision, FilterReason, FilterResult
-from models.profile import Profile, ProfileStatus
+from models.filter import FilterDecision, FilterReason
+from models.profile import Profile
 from models.raw import FilterResult as ParsedFilterResult, ParsedProfile
 from services.filter_engine import FilterEngine
 from services.filter_service import FilterService

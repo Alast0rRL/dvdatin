@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
-import tempfile
 from pathlib import Path
 
 import pytest
 
 from database.database import Database
-from models.profile import Profile, compute_fingerprint
+from models.profile import compute_fingerprint
 from models.raw import FilterResult, ParsedProfile
 from services.profile_service import ProfileService
 
