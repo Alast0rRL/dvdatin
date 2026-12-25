@@ -53,6 +53,24 @@ class TestApplyCityPreset:
         assert "utc_offset_hours" not in raw["filters"]
 
 
+class TestNorthPreset:
+    def test_applies_north_and_ensures_utc_offsets(self) -> None:
+        raw = apply_city_preset({}, "north")
+        allowed = raw["filters"]["city"]["allowed"]
+        assert "Сургут" in allowed
+        assert "Нефтеюганск" in allowed
+        assert raw["filters"]["city"]["nearby_km"] == 70
+        assert raw["auto_actions"]["match_script"]["utc_offset_hours"] == 5
+        assert raw["auto_actions"]["match_intro"]["folders"]["utc_offset_hours"] == 5
+
+    def test_switch_back_to_spb_updates_utc_offsets(self) -> None:
+        raw = apply_city_preset({}, "north")
+        apply_city_preset(raw, "spb")
+        assert raw["filters"]["city"]["allowed"] == ["Санкт-Петербург"]
+        assert raw["auto_actions"]["match_script"]["utc_offset_hours"] == 3
+        assert raw["auto_actions"]["match_intro"]["folders"]["utc_offset_hours"] == 3
+
+
 class TestDetectCityPreset:
     def test_detects_both_presets(self) -> None:
         assert detect_city_preset(["Санкт-Петербург"]) == "spb"
@@ -61,6 +79,12 @@ class TestDetectCityPreset:
     def test_detects_order_insensitive(self) -> None:
         # synthetic: same set
         assert detect_city_preset(list(reversed(CITY_PRESETS["spb"]["allowed"]))) == "spb"
+
+    def test_detects_north_shuffled(self) -> None:
+        allowed = list(CITY_PRESETS["north"]["allowed"])
+        allowed[0], allowed[-1] = allowed[-1], allowed[0]
+        allowed.reverse()
+        assert detect_city_preset(allowed) == "north"
 
     def test_unknown_returns_none(self) -> None:
         assert detect_city_preset(["Москва"]) is None
