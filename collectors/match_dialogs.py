@@ -12,7 +12,7 @@ from telethon import events
 
 from collectors.match_intro import (
     INTRO_SENT, MAIN_CHAT, NO_ACCESS, NO_PROFILE, NO_REPLY, OTHER_ACCOUNT,
-    SCHEDULED, WAITING_REPLY, WAKE_UP_SENT,
+    SCHEDULED, UNDERAGE as INTRO_UNDERAGE, WAITING_REPLY, WAKE_UP_SENT,
 )
 from services.match_script_rules import (
     ACTIVE_STEPS,
@@ -22,6 +22,7 @@ from services.match_script_rules import (
     HANDOFF,
     OWNER,
     STOPPED,
+    UNDERAGE,
     WAKE_UP,
 )
 from collectors.raw_worker import RawTask
@@ -424,6 +425,13 @@ class MatchDialogsMixin:
                     "не слал. Напиши ей сам."
                 )
                 continue
+            if status == INTRO_UNDERAGE:
+                await self._auto_engine.notify_owner(
+                    f"🔞 {row.get('name') or who} ({who}) написала, что ей "
+                    f"меньше 18 — анкету не слал, бот больше не пишет "
+                    f"({session or 'аккаунт'})"
+                )
+                continue
             if status == WAKE_UP_SENT:
                 await self._auto_engine.notify_owner(
                     f"⏰ {row.get('name') or who} ({who}) молчит сутки после "
@@ -577,6 +585,11 @@ def script_notice(row: dict, step: str, kind: str, session: str) -> str:
     )
     name = f"{row.get('name') or who} ({who})"
     acct = session or "аккаунта"
+    if step == UNDERAGE:
+        return (
+            f"🔞 {name} написала, что ей меньше 18 — бот больше не ведёт "
+            f"этот чат ({acct})"
+        )
     if step == DELETED:
         return f"🗑 {name} попросила не писать или грубит — чат удалён на {acct}"
     if step == WAKE_UP:

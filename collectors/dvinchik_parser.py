@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from collectors.city_normalizer import normalize_city
+from services.underage import MIN_ADULT_AGE
 from models.raw import FilterResult, MessageType, ParsedMatch, ParsedProfile
 
 if TYPE_CHECKING:
@@ -184,7 +185,7 @@ class DvinchikParser:
     def _check_filter(self, age: int, city: str) -> FilterResult:
         """Проверяет анкету по фильтрам (только информационно)."""
         if (
-            self._filters.age_min <= age <= self._filters.age_max
+            max(self._filters.age_min, MIN_ADULT_AGE) <= age <= self._filters.age_max
             and city in self._filters.city_allowed
         ):
             return FilterResult.FILTER_MATCH

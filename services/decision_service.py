@@ -241,7 +241,7 @@ class DecisionService:
         if filter_decision == FilterDecision.REJECT:
             reasons.append("FILTER_REJECTED")
             for fr in filter_reasons:
-                if fr in ("AGE_OUT_OF_RANGE", "CITY_OUT_OF_RANGE"):
+                if fr in ("AGE_OUT_OF_RANGE", "CITY_OUT_OF_RANGE", "AGE_UNKNOWN"):
                     reasons.append(fr)
             if like_labels:
                 reasons.append(f"USER_LIKE:{like_labels[0]}")

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from loguru import logger
 
 from models.filter import FilterDecision, FilterReason, FilterResult
+from services.underage import MIN_ADULT_AGE
 
 if TYPE_CHECKING:
     from app.config import AppConfig
@@ -45,10 +46,13 @@ class AgeRule(Rule):
     """Проверка возраста."""
 
     def evaluate(self, profile: Profile, config: AppConfig) -> tuple[bool, FilterReason]:
+        # Только 18+ (владелец, 2026-12-26): возраст не указан — отказ
+        # (решает FilterEngine), граница не ниже 18 при любом конфиге.
         if profile.age is None or profile.age == 0:
             return False, FilterReason.AGE_UNKNOWN
 
-        if config.filters.age_min <= profile.age <= config.filters.age_max:
+        floor = max(config.filters.age_min, MIN_ADULT_AGE)
+        if floor <= profile.age <= config.filters.age_max:
             return True, FilterReason.AGE_OK
 
         return False, FilterReason.AGE_OUT_OF_RANGE
@@ -125,11 +129,11 @@ class FilterEngine:
 
             if reason in (
                 FilterReason.AGE_OUT_OF_RANGE,
+                FilterReason.AGE_UNKNOWN,
                 FilterReason.CITY_OUT_OF_RANGE,
             ):
                 has_reject = True
             elif reason in (
-                FilterReason.AGE_UNKNOWN,
                 FilterReason.CITY_UNKNOWN,
                 FilterReason.INSUFFICIENT_DATA,
             ):
@@ -175,7 +179,10 @@ class FilterEngine:
                 f"decision=PASS"
             )
         elif result.decision == FilterDecision.REJECT:
-            reject_reasons = [r.value for r in result.reasons if r.value.endswith("_OUT_OF_RANGE")]
+            reject_reasons = [
+                r.value for r in result.reasons
+                if r.value.endswith("_OUT_OF_RANGE") or r == FilterReason.AGE_UNKNOWN
+            ]
             logger.info(
                 f"Profile rejected: profile_id={profile.id}, "
                 f"reason={','.join(reject_reasons)}"

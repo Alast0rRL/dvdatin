@@ -845,7 +845,11 @@ class TestRegressionNoUnknownToDislike:
             self.service.evaluate_profile(profile, filter_result=filter_result)
         )
         assert result.decision == AIDecision.DISLIKE
-        assert any("HARD_NEGATIVE:age_mismatch" in r for r in result.reasons)
+        # «мне 16» — теперь сильнее: возраст младше 18 (underage).
+        assert any(
+            "HARD_NEGATIVE:age_mismatch" in r or "HARD_NEGATIVE:underage" in r
+            for r in result.reasons
+        )
 
 
 

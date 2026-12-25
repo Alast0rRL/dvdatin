@@ -12,6 +12,7 @@ from web.csrf import csrf_failure_response, csrf_valid
 
 from web.blueprints.auth import login_required
 from web.db import SyncDB
+from services.underage import MIN_ADULT_AGE
 
 settings_bp = Blueprint("settings", __name__)
 
@@ -46,6 +47,9 @@ def update_filters() -> tuple:
     config_path = _get_config_path()
     age_min = request.form.get("age_min", 18, type=int)
     age_max = request.form.get("age_max", 19, type=int)
+    # Только 18+: меньшее с формы поднимается до 18.
+    age_min = max(age_min or MIN_ADULT_AGE, MIN_ADULT_AGE)
+    age_max = max(age_max or age_min, age_min)
     city_raw = request.form.get("city_allowed", "")
     city_allowed = [c.strip() for c in city_raw.split(",") if c.strip()]
 

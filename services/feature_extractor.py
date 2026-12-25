@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from models.features import Feature, FeatureType
 from services.profile_normalizer import normalize_for_matching
+from services.underage import minor_evidence
 
 
 @dataclass
@@ -115,6 +116,20 @@ class FeatureExtractor:
         Это ЯВНЫЙ сигнал (противоречие/самопризнание), а не отсутствие данных —
         поэтому не нарушает инвариант NO_HARD_NEGATIVE_MUST_NOT_BECOME_DISLIKE.
         """
+        # 0) Возраст младше 18 в тексте («мне 16», «в 10 классе», «скоро 18»)
+        # — отказ при любом возрасте в карточке, и без него (владелец, 2026-12-26).
+        minor = minor_evidence(raw_text)
+        if minor:
+            result.hard_negatives.append(
+                Feature(
+                    code="H10",
+                    type=FeatureType.HARD_NEGATIVE,
+                    name="underage",
+                    evidence=minor,
+                )
+            )
+            return
+
         # 1) Фейковый/заблокированный возраст (без числа требуется только фраза).
         for pattern in _FAKE_AGE_PATTERNS:
             match = re.search(pattern, text_norm)

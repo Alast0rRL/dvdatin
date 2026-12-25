@@ -156,14 +156,15 @@ class TestCase5:
 
 
 # ═════════════════════════════════════════════════════════════════════
-# 6. CASE 6: age missing, city=СПб → REVIEW (AGE_UNKNOWN)
+# 6. CASE 6: age missing, city=СПб → REJECT (AGE_UNKNOWN, только 18+)
 # ═════════════════════════════════════════════════════════════════════
 
 class TestCase6:
     def test_review_age(self, engine: FilterEngine) -> None:
+        # Только 18+ (2026-12-26): без возраста — отказ, не проверка.
         p = make_profile(age=None, normalized_city="Санкт-Петербург")
         result = engine.evaluate(p)
-        assert result.decision == FilterDecision.REVIEW
+        assert result.decision == FilterDecision.REJECT
         assert FilterReason.AGE_UNKNOWN in result.reasons
 
 
@@ -180,14 +181,14 @@ class TestCase7:
 
 
 # ═════════════════════════════════════════════════════════════════════
-# 8. CASE 8: age missing, city missing → REVIEW (INSUFFICIENT_DATA)
+# 8. CASE 8: age missing, city missing → REJECT (без возраста)
 # ═════════════════════════════════════════════════════════════════════
 
 class TestCase8:
     def test_review_insufficient(self, engine: FilterEngine) -> None:
         p = make_profile(age=None, normalized_city="")
         result = engine.evaluate(p)
-        assert result.decision == FilterDecision.REVIEW
+        assert result.decision == FilterDecision.REJECT  # без возраста — отказ
         assert FilterReason.INSUFFICIENT_DATA in result.reasons
 
 
@@ -234,8 +235,8 @@ class TestPriority:
         assert result.decision == FilterDecision.REJECT
 
     def test_review_when_no_reject(self, engine: FilterEngine) -> None:
-        """REVIEW when no REJECT."""
-        p = make_profile(age=None, normalized_city="Санкт-Петербург")
+        """REVIEW when no REJECT (город неизвестен)."""
+        p = make_profile(age=19, normalized_city="")
         result = engine.evaluate(p)
         assert result.decision == FilterDecision.REVIEW
 

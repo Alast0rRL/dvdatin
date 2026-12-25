@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 
+from services.underage import mentions_minor
+
 #: Виды её ответа.
 GO_AWAY: str = "go_away"          # «не пиши», «есть парень» → удалить чат
 RUDE: str = "rude"                # прямое оскорбление → удалить чат
@@ -43,6 +45,9 @@ ASKS_YOUR_CARD: str = "asks_your_card"
 #: «Берем)» из лайка. Один ответ «Анкета понравилась, вот и беру)» (владелец,
 #: 2026-11-10); повторный вопрос — владельцу.
 ASKS_TAKING: str = "asks_taking"
+#: Она назвала возраст младше 18 («мне 16», «в 10 классе») — бот больше не
+#: ведёт чат, владельцу уведомление (только 18+, владелец 2026-12-26).
+MINOR: str = "minor"
 #: Ключ «фразы» — не текст, а пересылка анкеты владельца.
 OWN_CARD: str = "own_card"
 
@@ -56,6 +61,7 @@ HANDOFF: str = "handoff"          # дальше пишет владелец
 OWNER: str = "owner"              # владелец сам вмешался
 STOPPED: str = "stopped"          # молчит — бот больше не пишет
 DELETED: str = "deleted"          # грубость / «не пиши» — чат удалён
+UNDERAGE: str = "underage"        # назвала возраст младше 18 — бот молчит
 ERROR: str = "error"
 
 ACTIVE_STEPS: tuple[str, ...] = (AFTER_PIN, WAIT_MORE, TELL_ME, WAKE_UP)
@@ -64,6 +70,7 @@ STOP_KINDS: frozenset[str] = frozenset({GO_AWAY, RUDE})
 
 #: Важность вида: при нескольких её сообщениях подряд побеждает важнейший.
 _PRIORITY: dict[str, int] = {
+    MINOR: 9,
     GO_AWAY: 7, RUDE: 7, ASKS_BOT: 6,
     # Вопрос про закреп важнее общего «зачем»: «Ну да, я» + «А для чего
     # закрепил?» — ответ про закреп, не «Пусть лежит здесь» (владелец, 2026-11-03).
@@ -194,6 +201,8 @@ def classify(text: str) -> str:
     norm = normalize(text)
     if not norm:
         return GREETING
+    if mentions_minor(norm):
+        return MINOR  # младше 18 — важнее всего, бот больше не пишет
     for kind, patterns in _COMPILED:
         if kind == ASKS_YOUR_CARD and _THIS_IS_YOUR_CARD.search(norm):
             continue
@@ -235,6 +244,8 @@ def decide_before_card(texts: list[str]) -> str:
     её вопрос не про знакомство: анкету не шлём, владельцу; ``card`` — анкета."""
     if not texts:
         return "card"
+    if any(mentions_minor(t) for t in texts):
+        return "underage"  # младше 18 — анкету не шлём, бот больше не пишет
     kind = strongest([classify_before_card(t) for t in texts])
     if kind == ASKS_KNOW:
         return "know"
@@ -273,6 +284,8 @@ def decide(
     шаге) → пересылка анкеты владельца из Leo (``OWN_CARD``). После «Это
     твоя анкета…» / «удобно» и на концах веток любой её ответ — владельцу.
     """
+    if kind == MINOR:
+        return None, UNDERAGE
     if kind in STOP_KINDS:
         return None, DELETED
     if kind in (ASKS_BOT, HER_QUESTION, AND_SO):

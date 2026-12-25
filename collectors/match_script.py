@@ -73,6 +73,7 @@ from services.match_script_rules import (
     DELETED,
     ERROR,
     HANDOFF,
+    MINOR,
     OWN_CARD,
     OWNER,
     STOP_KINDS,
@@ -201,7 +202,7 @@ class MatchScript:
         if pending and priority(kind) < priority(pending):
             return True
         now = _now()
-        if kind in STOP_KINDS:
+        if kind in STOP_KINDS or kind == MINOR:
             due = now
         else:
             low, high = self._delay_range()

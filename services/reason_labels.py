@@ -44,6 +44,7 @@ NEGATIVE_LABELS: dict[str, str] = {
     "instagram": "Instagram",
     "plus_size": "+size",
     "age_mismatch": "Возраст в анкете не совпадает",
+    "underage": "В анкете возраст меньше 18",
 }
 
 POSITIVE_LABELS: dict[str, str] = {

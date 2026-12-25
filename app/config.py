@@ -9,6 +9,7 @@ import yaml
 from pydantic import BaseModel, field_validator, model_validator
 
 from core.types import LogLevel, Mode
+from services.underage import MIN_ADULT_AGE
 
 
 class ProxyConfig(BaseModel):
@@ -89,10 +90,18 @@ class AgeFilterConfig(BaseModel):
     @field_validator("min", "max")
     @classmethod
     def age_in_range(cls, v: int) -> int:
-        if not (14 <= v <= 100):
-            msg = "Возраст должен быть от 14 до 100"
+        # Только 18+ (владелец, 2026-12-26): меньшее значение в config.yaml
+        # или с сайта не ошибка — граница поднимается до 18.
+        if v > 100:
+            msg = "Возраст должен быть не больше 100"
             raise ValueError(msg)
-        return v
+        return max(int(v), MIN_ADULT_AGE)
+
+    @model_validator(mode="after")
+    def max_not_below_min(self) -> "AgeFilterConfig":
+        if self.max < self.min:
+            self.max = self.min
+        return self
 
 
 class CityFilterConfig(BaseModel):
@@ -130,6 +139,9 @@ class FiltersConfig(BaseModel):
         self.age_min = self.age.min
         self.age_max = self.age.max
         self.city_allowed = self.city.allowed
+        # Только 18+: compat-поля тоже не ниже 18.
+        self.age_min = max(self.age_min, MIN_ADULT_AGE)
+        self.age_max = max(self.age_max, self.age_min)
 
 
 class LikeActionConfig(BaseModel):

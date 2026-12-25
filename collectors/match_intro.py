@@ -79,6 +79,8 @@ NO_REPLY: str = "NO_REPLY"
 #: Результат прохода: бот отправил «АЛООО ПРОСЫПАЕМСЯ» (статус не меняется).
 WAKE_UP_SENT: str = "WAKE_UP_SENT"
 ERROR: str = "ERROR"
+#: Назвала возраст младше 18 до анкеты — анкету не шлём, бот больше не пишет.
+UNDERAGE: str = "UNDERAGE"
 
 #: Сверка ответов по истории — не чаще, чем раз в столько секунд.
 REPLY_CHECK_INTERVAL_SEC: float = 600.0
@@ -333,6 +335,13 @@ class MatchIntro:
             await self._update(account_session, user_id, status=OWNER_CHAT)
             return OWNER_CHAT
         plan = decide_before_card(her_texts)
+        if plan == "underage":
+            logger.warning(
+                f"MatchIntro: {name} назвала возраст младше 18 — анкету не шлю, "
+                "бот больше не пишет"
+            )
+            await self._update(account_session, user_id, status=UNDERAGE)
+            return UNDERAGE
         if plan == "handoff":
             # Её вопрос не про знакомство — анкету не шлём, отвечает владелец.
             logger.info(

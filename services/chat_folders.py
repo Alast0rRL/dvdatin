@@ -38,7 +38,8 @@ BLOCKED: str = "blocked"
 FOLDERS: tuple[str, ...] = (NEW, ACTIVE, FIFTY, AUTO, BLOCKED)
 
 #: Статусы, после которых бот уже не ведёт переписку (владелец сам пишет).
-OWNER_STATUSES: frozenset[str] = frozenset({"OWNER_CHAT", "HAS_CHAT"})
+#: UNDERAGE — назвала возраст младше 18 до анкеты (бот больше не пишет).
+OWNER_STATUSES: frozenset[str] = frozenset({"OWNER_CHAT", "HAS_CHAT", "UNDERAGE"})
 
 
 def owner_took_over(row: dict[str, Any]) -> bool:
