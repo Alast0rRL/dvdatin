@@ -3,16 +3,59 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 from pathlib import Path
 
 from loguru import logger
 from telethon import TelegramClient
+from telethon.network.connection import ConnectionTcpFull
 from telethon.errors import SessionPasswordNeededError
 
 from app.config import TelegramConfig
 
 SESSION_DIR = Path("data/sessions")
 SESSION_NAME = "dvai"
+
+
+class BackoffConnection(ConnectionTcpFull):
+    """TCP-соединение Telethon с паузой перед повторным подключением.
+
+    Если Telegram (или прокси) рвёт соединение сразу после подключения,
+    Telethon переподключается мгновенно — 23.12.2026 это шло сотни раз в
+    секунду, забило журнал и раздуло память. Здесь каждое подключение,
+    случившееся меньше чем через SHORT_LIVED с после прошлого, ждёт
+    1, 2, 4 … до MAX_DELAY секунд. Долгое живое соединение сбрасывает паузу.
+    """
+
+    SHORT_LIVED = 10.0
+    MAX_DELAY = 60.0
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._backoff_last = 0.0
+        self._backoff_fails = 0
+
+    def next_delay(self, now: float) -> float:
+        """Пауза перед подключением в момент ``now`` (time.monotonic)."""
+        if self._backoff_last and now - self._backoff_last < self.SHORT_LIVED:
+            self._backoff_fails += 1
+        else:
+            self._backoff_fails = 0
+        if not self._backoff_fails:
+            return 0.0
+        return min(self.MAX_DELAY, 2.0 ** (self._backoff_fails - 1))
+
+    async def connect(self, timeout=None, ssl=None):
+        delay = self.next_delay(time.monotonic())
+        if delay:
+            logger.warning(
+                f"Telegram сразу рвёт соединение ({self._ip}:{self._port}) — "
+                f"переподключение через {delay:.0f} с"
+            )
+            await asyncio.sleep(delay)
+        self._backoff_last = time.monotonic()
+        await super().connect(timeout=timeout, ssl=ssl)
 
 
 def create_client(
@@ -52,6 +95,7 @@ def create_client(
         config.api_id,
         config.api_hash,
         proxy=proxy,
+        connection=BackoffConnection,
     )
     logger.info("Telegram-клиент создан")
     return client
