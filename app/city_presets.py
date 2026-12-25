@@ -18,6 +18,15 @@ CITY_PRESETS: dict[str, dict[str, Any]] = {
         "nearby_km": 70,
         "utc_offset_hours": 5,
     },
+    "north": {
+        "title": "Север (ХМАО)",
+        "allowed": ["Нефтеюганск", "Пыть-Ях", "Сургут", "Нижневартовск", "Ханты-Мансийск",
+                    "Когалым", "Лангепас", "Мегион", "Нягань", "Урай", "Югорск",
+                    "Советский", "Радужный", "Покачи", "Лянтор", "Белоярский",
+                    "Пойковский", "Белый Яр"],
+        "nearby_km": 70,
+        "utc_offset_hours": 5,
+    },
 }
 
 
@@ -44,6 +53,27 @@ def apply_city_preset(raw: dict[str, Any], key: str) -> dict[str, Any]:
     city["nearby_km"] = preset["nearby_km"]
 
     _set_existing_utc_offset(raw, preset["utc_offset_hours"])
+
+    auto_actions = raw.setdefault("auto_actions", {})
+    if not isinstance(auto_actions, dict):
+        auto_actions = {}
+        raw["auto_actions"] = auto_actions
+    match_script = auto_actions.setdefault("match_script", {})
+    if not isinstance(match_script, dict):
+        match_script = {}
+        auto_actions["match_script"] = match_script
+    match_script["utc_offset_hours"] = preset["utc_offset_hours"]
+
+    match_intro = auto_actions.setdefault("match_intro", {})
+    if not isinstance(match_intro, dict):
+        match_intro = {}
+        auto_actions["match_intro"] = match_intro
+    folders = match_intro.setdefault("folders", {})
+    if not isinstance(folders, dict):
+        folders = {}
+        match_intro["folders"] = folders
+    folders["utc_offset_hours"] = preset["utc_offset_hours"]
+
     return raw
 
 

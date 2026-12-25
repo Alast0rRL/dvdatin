@@ -22,7 +22,38 @@ _CITY_MAP: dict[str, str] = {
     "юганск": "Нефтеюганск",
     "nefteyugansk": "Нефтеюганск",
     "nefteiugansk": "Нефтеюганск",
+    "surgut": "Сургут",
+    "вартовск": "Нижневартовск",
+    "nizhnevartovsk": "Нижневартовск",
+    "ханты": "Ханты-Мансийск",
+    "ханты мансийск": "Ханты-Мансийск",
+    "ханты-мансийский": "Ханты-Мансийск",
+    "khanty-mansiysk": "Ханты-Мансийск",
+    "пыть ях": "Пыть-Ях",
+    "пытьях": "Пыть-Ях",
 }
+
+_CANONICAL: tuple[str, ...] = (
+    "Санкт-Петербург",
+    "Нефтеюганск",
+    "Сургут",
+    "Нижневартовск",
+    "Ханты-Мансийск",
+    "Пыть-Ях",
+    "Когалым",
+    "Лангепас",
+    "Мегион",
+    "Нягань",
+    "Урай",
+    "Югорск",
+    "Советский",
+    "Радужный",
+    "Покачи",
+    "Лянтор",
+    "Белоярский",
+    "Пойковский",
+    "Белый Яр",
+)
 
 # Unicode-варианты дефиса/тире -> ASCII "-"
 _DASH_TRANS = str.maketrans(
@@ -42,7 +73,7 @@ _SPACE_AROUND_DASH = re.compile(r"\s*-\s*")
 
 
 def normalize_city(raw: str) -> str:
-    """Нормализует название города.
+    """Нормализует название города, включая северные города ХМАО.
 
     Устойчив к регистру, пробелам, Unicode-дефисам/тире и вариантам
     написания «Санкт-Петербург» и «Нефтеюганск». Неизвестные названия
@@ -61,7 +92,17 @@ def normalize_city(raw: str) -> str:
     normalized = normalized.rstrip(".")
     normalized = " ".join(normalized.split())
 
+    for suffix in (" хмао-югра", " хмао", " югра"):
+        if normalized.endswith(suffix):
+            normalized = normalized[: -len(suffix)].rstrip()
+            break
+
     if normalized in _CITY_MAP:
         return _CITY_MAP[normalized]
+
+    cleaned = normalized.replace("ё", "е")
+    for canonical in _CANONICAL:
+        if cleaned == canonical.lower().replace("ё", "е"):
+            return canonical
 
     return raw.strip()
