@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}DvAI — Некто{% endblock %}
+
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/nekto.css', v=asset_v) }}">
+{% endblock %}
+
+{% block content %}
+{# Некто (nekto.me) в браузере на сервере. Только 18+: без фильтра 18+ и при
+   возрасте собеседницы младше 18 подсказок и отправки нет. Пишешь и
+   отправляешь ты сам; переписка нигде не сохраняется. #}
+<div class="nekto" id="nekto" data-csrf="{{ csrf_token }}">
+    <div class="nekto__head">
+        <h1 class="nekto__title">Некто</h1>
+        <span class="nekto__badge">только 18+</span>
+        <div class="nekto__actions">
+            <button type="button" class="btn btn--primary btn--sm" id="nk-start">Запустить</button>
+            <button type="button" class="btn btn--sm" id="nk-end" hidden>Завершить чат</button>
+            <button type="button" class="btn btn--sm" id="nk-stop" hidden>Выключить</button>
+        </div>
+    </div>
+
+    <p class="nekto__status" id="nk-status" role="status">Браузер выключен.</p>
+
+    <div class="nekto__grid">
+        <section class="nekto__chat" aria-label="Переписка">
+            <div class="nekto__alert" id="nk-alert" hidden></div>
+            <div class="nekto__messages" id="nk-messages"></div>
+            <div class="nekto__hints" id="nk-hints" aria-label="Подсказки"></div>
+            <form class="nekto__send" id="nk-send">
+                <textarea class="input input--area" id="nk-text" rows="2" maxlength="1000"
+                          placeholder="Твоё сообщение" disabled></textarea>
+                <button type="submit" class="btn btn--primary" id="nk-send-btn" disabled>Отправить</button>
+            </form>
+            <p class="nekto__note">Подсказка только вставляет текст в поле. Отправляешь ты.</p>
+        </section>
+
+        <section class="nekto__screen" aria-label="Экран Некто">
+            <p class="nekto__hint-line">Экран Некто: нажимай прямо на картинку, чтобы выбрать пол и возраст,
+                начать чат или пройти капчу. Возраст собеседника ставь от 18.</p>
+            <img id="nk-screen" alt="Экран Некто" hidden>
+            <p class="nekto__empty" id="nk-screen-empty">Нажми «Запустить».</p>
+        </section>
+    </div>
+
+    <details class="nekto__profile" {% if not profile %}open{% endif %}>
+        <summary>Обо мне (для подсказок)</summary>
+        <form id="nk-profile" class="nekto__profile-form">
+            <label>Возраст <input class="input" name="age" type="number" min="18" max="100" required
+                                  value="{{ profile.age or '' }}"></label>
+            <label>Имя <input class="input" name="name" value="{{ profile.name or '' }}"></label>
+            <label>Город <input class="input" name="city" value="{{ profile.city or '' }}"></label>
+            <label>Музыка <input class="input" name="music" placeholder="через запятую"
+                                 value="{{ (profile.music or [])|join(', ') }}"></label>
+            <label>Увлечения <input class="input" name="interests" placeholder="через запятую"
+                                    value="{{ (profile.interests or [])|join(', ') }}"></label>
+            <button type="submit" class="btn btn--sm">Сохранить</button>
+        </form>
+    </details>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/nekto.js', v=asset_v) }}"></script>
+{% endblock %}

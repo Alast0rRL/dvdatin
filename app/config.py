@@ -681,11 +681,23 @@ class SourcesConfig(BaseModel):
     allowed_chat_ids: list[int] = []
 
 
+class NektoConfig(BaseModel):
+    """Вкладка «Некто» (nekto.me, только 18+): браузер на сервере + подсказки.
+
+    По умолчанию выключена. Сайт читает раздел ``nekto`` из config.yaml сам
+    (web/blueprints/nekto.py); модель — для проверки и документации.
+    """
+
+    enabled: bool = False
+    headless: bool = True
+
+
 class AppConfig(BaseModel):
     """Корневая модель конфигурации приложения."""
 
     telegram: TelegramAccountsConfig
     project: ProjectConfig = ProjectConfig()
+    nekto: NektoConfig = NektoConfig()
     dvinchik: DvinchikConfig = DvinchikConfig()
     sources: SourcesConfig = SourcesConfig()
     filters: FiltersConfig = FiltersConfig()

@@ -39,6 +39,13 @@
                {% if ep.startswith('dialogs.') %}aria-current="page"{% endif %}>
                 Переписки
             </a>
+            {% if nekto_enabled %}
+            <a class="topnav__link {% if ep.startswith('nekto.') %}is-active{% endif %}" id="nekto-open"
+               href="{{ url_for('nekto.index') }}" title="Некто: подсказки ответов, только 18+"
+               {% if ep.startswith('nekto.') %}aria-current="page"{% endif %}>
+                Некто
+            </a>
+            {% endif %}
         </nav>
     </div>
 

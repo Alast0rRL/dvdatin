@@ -60,3 +60,7 @@ Thumbs.db
 
 # Правила режима «кенты» (live, не коммитим)
 config/preferences_friends.yaml
+
+# Вкладка «Некто»: профиль владельца и браузерный профиль Chromium (вне git)
+data/nekto_profile.json
+data/nekto_browser/
