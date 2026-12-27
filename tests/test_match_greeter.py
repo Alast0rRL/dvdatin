@@ -469,6 +469,9 @@ class TestCollectorGreetsOnMatch:
         run(collector._process_message(self._task(auto)))
         collector._match_greeter.greet.assert_not_called()
         assert auto.iter_messages.call_args.args[0] == "Hisochkaaa"
+        # Владелец 2026-12-27: бот молчит, но сразу говорит, где отвечать.
+        text = collector._auto_engine.notify_owner.await_args.args[0]
+        assert "уже пишет на" in text and "ответь ей там сам" in text
 
     def test_redirect_greeting_waits_in_background(self) -> None:
         """С паузой привет — отдельной задачей, очередь сообщений не ждёт."""

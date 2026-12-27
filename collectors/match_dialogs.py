@@ -129,6 +129,20 @@ class MatchDialogsMixin:
                 )
                 with self._session_scope(own):
                     await self._track_dialog(own_client, own, match)
+                # Владелец 2026-12-27: бот молчит, но сразу говорит, где ей
+                # отвечать (раньше молча — казалось, что перенаправление сломано).
+                who = (
+                    f"@{match.telegram_username}" if match.telegram_username
+                    else f"id {match.telegram_user_id}"
+                )
+                try:
+                    label = await self._db.get_state(f"account_name:{own}") or own
+                except Exception:
+                    label = own
+                await self._auto_engine.notify_owner(
+                    f"💬 {match.name} ({who}) уже пишет на {label} — "
+                    f"ответь ей там сам. С {target} бот ей не пишет."
+                )
                 return
             await self._greet_from(
                 task, target_client, target, match, source=own, card=card,
