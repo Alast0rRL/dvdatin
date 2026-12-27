@@ -1143,7 +1143,7 @@ class AutoActionEngine:
             self._notify_backlog = backlog + self._notify_backlog
             del self._notify_backlog[:-NOTIFY_BACKLOG_MAX]
 
-    async def notify_owner(self, text: str) -> bool:
+    async def notify_owner(self, text: str, *, force: bool = False) -> bool:
         """Шлёт владельцу служебное сообщение (напр. о сбое автопотока).
 
         Получатель — тот же, что у обычных уведомлений
@@ -1154,7 +1154,9 @@ class AutoActionEngine:
         client = self._client
         if client is None or not text:
             return False
-        if not self._telegram_notify_on():
+        # force — отдельные уведомления, которые владелец просил слать в
+        # Telegram даже при notify_telegram: false (2026-12-27).
+        if not force and not self._telegram_notify_on():
             return False
         if self._notify_paused():
             self._queue_notice(text)

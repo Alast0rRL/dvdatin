@@ -141,7 +141,8 @@ class MatchDialogsMixin:
                     label = own
                 await self._auto_engine.notify_owner(
                     f"💬 {match.name} ({who}) уже пишет на {label} — "
-                    f"ответь ей там сам. С {target} бот ей не пишет."
+                    f"ответь ей там сам. С {target} бот ей не пишет.",
+                    force=True,  # владелец 2026-12-27: «шли в тг»
                 )
                 return
             await self._greet_from(

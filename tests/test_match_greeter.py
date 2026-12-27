@@ -472,6 +472,9 @@ class TestCollectorGreetsOnMatch:
         # Владелец 2026-12-27: бот молчит, но сразу говорит, где отвечать.
         text = collector._auto_engine.notify_owner.await_args.args[0]
         assert "уже пишет на" in text and "ответь ей там сам" in text
+        assert collector._auto_engine.notify_owner.await_args.kwargs == {
+            "force": True,
+        }
 
     def test_redirect_greeting_waits_in_background(self) -> None:
         """С паузой привет — отдельной задачей, очередь сообщений не ждёт."""

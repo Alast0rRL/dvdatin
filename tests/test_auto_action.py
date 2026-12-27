@@ -765,6 +765,16 @@ class TestTelegramNotifySwitch:
         assert [c.args[1] for c in client.send_message.await_args_list] == [DISLIKE_TEXT]
         client.forward_messages.assert_not_called()
 
+    def test_force_sends_even_when_off(self) -> None:
+        """Владелец 2026-12-27: «уже пишет на … ответь ей там» — в Telegram."""
+        client = make_client()
+        e = make_engine(client=client)
+        e._notify_chat_id = 555
+        assert asyncio.get_event_loop().run_until_complete(
+            e.notify_owner("текст", force=True)
+        ) is True
+        assert client.send_message.await_args.args == (555, "текст")
+
     def test_switch_on_sends_again(self) -> None:
         client = make_client()
         e = make_engine(client=client)
